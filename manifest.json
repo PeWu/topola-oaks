@@ -1,0 +1,14 @@
+{
+  "id": "topola-oaks",
+  "title": "Topola Tree Chart",
+  "description": "Interactive family tree visualization powered by Topola: hourglass, ancestor, descendant, and relatives charts with SVG, PNG, PDF, and print exports.",
+  "author": "Przemek Wiech",
+  "homepageUrl": "https://github.com/PeWu/topola-oaks",
+  "protocolVersion": "1",
+  "networkAccess": [],
+  "supportedFormats": ["simple"],
+  "capabilities": {
+    "queries": ["getAncestors", "getDescendants", "getAll"],
+    "requiresCompleteDataset": false
+  }
+}
