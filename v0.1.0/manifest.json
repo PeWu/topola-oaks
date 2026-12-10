@@ -1,0 +1,38 @@
+{
+  "id": "topola-oaks",
+  "title": "Topola Tree Chart",
+  "description": "Interactive family tree visualization powered by Topola: hourglass, ancestor, descendant, and relatives charts with SVG, PNG, PDF, and print exports.",
+  "author": "Przemek Wiech",
+  "homepageUrl": "https://github.com/PeWu/topola-oaks",
+  "protocolVersion": "1",
+  "networkAccess": [],
+  "supportedFormats": [
+    "simple"
+  ],
+  "capabilities": {
+    "queries": [
+      "getAncestors",
+      "getDescendants",
+      "getAll"
+    ],
+    "requiresCompleteDataset": false
+  },
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "repositoryUrl": "https://github.com/PeWu/topola-oaks",
+  "readme": "Interactive genealogy chart powered by **Topola**. Explore ancestors, descendants, hourglass trees, and extended relatives with smooth animated transitions, collapsible branches, and portrait avatars.\n\n### Highlights\n\n- **Click once** to select a person; **click again** to smoothly re-center the chart on them.\n- Switch between **Hourglass**, **Ancestors**, **Descendants**, and **All Relatives** in one click.\n- Supports **Detailed** and **Compact** card layouts in **Horizontal** or **Vertical** orientation.\n- Exports publication-ready **SVG**, **PNG**, **PDF**, and print layouts.\n- Runs 100% offline inside a zero-egress browser sandbox.",
+  "changelog": [
+    {
+      "version": "0.1.0",
+      "date": "2026-12-09",
+      "changes": [
+        "Initial standalone OAKS v1 release powered by topola@4.0.0",
+        "Supports Hourglass, Ancestors, Descendants, and All Relatives layouts in Detailed or Compact mode",
+        "Includes collapsible branches, portrait avatars, EN/PL localization, and SVG/PNG/PDF/print exports"
+      ]
+    }
+  ],
+  "releaseDate": "2026-12-09",
+  "bundleUrl": "https://pewu.github.io/topola-oaks/v0.1.0/plugin.js",
+  "sha256": "839d7029ba9a7f5f273d7e1bca5fd0d8d80a09bb3d5cd4078414391e1eecc22f"
+}
