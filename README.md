@@ -2,6 +2,14 @@
 
 Interactive genealogy tree chart plugin for [OAKS v1](https://github.com/PeWu/oaks), powered by [Topola](https://github.com/PeWu/topola).
 
+![Topola Tree Chart screenshot](assets/screenshot.png)
+
+## Plugin Manifest
+
+Load this plugin in any OAKS v1 shell using its versioned manifest URL:
+
+- **v0.1.0 manifest:** https://pewu.github.io/topola-oaks/v0.1.0/manifest.json
+
 ## Features
 
 - **Chart types:** Hourglass, Ancestors, Descendants, and All Relatives
