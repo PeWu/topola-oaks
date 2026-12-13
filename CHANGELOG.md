@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2] - 2026-12-13
+
+- Load portrait thumbnails asynchronously in the background after initial chart render so switching visualizations is not blocked on portrait fetches
+
 ## [0.1.1] - 2026-12-13
 
 - Fix missing ancestors on lazy remote sources (such as WikiTree) in Hourglass view by merging ancestor and descendant subgraphs without dropping parent links

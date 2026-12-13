@@ -323,13 +323,8 @@ export function createDataStore(): DataStore {
     }
 
     const resolvedRootId = rootPersonId ?? currentData.individuals[0]?.id ?? null;
-    const loadedAnyMedia = await fetchMissingMedia(ctx, {
-      rootPersonId: resolvedRootId,
-      selectedPersonId,
-      settings,
-    });
 
-    if (dataChanged || loadedAnyMedia || !currentGraph) {
+    if (dataChanged || !currentGraph) {
       currentGraph = createModelGraph(simpleDataToTopolaModel(currentData, mediaUrls));
       return { graphChanged: true, resolvedRootId };
     }
