@@ -7,6 +7,7 @@ import type {
   OaksPluginContext,
   SettingsValues,
   SimpleData,
+  SimpleFamily,
   SimpleIndividual,
 } from '@oaksjs/plugin';
 import { createModelGraph, type ModelGraph } from 'topola/model';
@@ -129,6 +130,59 @@ function collectVisibleIndividuals(
   return ordered.length > 0 ? ordered : data.individuals;
 }
 
+/** Returns the order-preserving union of two string arrays. */
+function mergeUnique(a: readonly string[], b: readonly string[]): string[] {
+  if (b.length === 0) return [...a];
+  if (a.length === 0) return [...b];
+  const seen = new Set(a);
+  const out = [...a];
+  for (const item of b) {
+    if (!seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+/**
+ * Merges two `SimpleIndividual` records for the same person across separate lazy queries
+ * (e.g. `getAncestors` + `getDescendants`) without discarding previously loaded family links.
+ */
+function mergeIndividual(
+  prev: SimpleIndividual | undefined,
+  next: SimpleIndividual,
+): SimpleIndividual {
+  if (!prev) return next;
+  return {
+    ...prev,
+    ...next,
+    famc: mergeUnique(prev.famc, next.famc),
+    fams: mergeUnique(prev.fams, next.fams),
+    mediaIds: mergeUnique(prev.mediaIds, next.mediaIds),
+    ...((next.primaryMediaId ?? prev.primaryMediaId)
+      ? { primaryMediaId: next.primaryMediaId ?? prev.primaryMediaId }
+      : {}),
+  };
+}
+
+/**
+ * Merges two `SimpleFamily` records for the same family ID across separate lazy queries,
+ * preserving partners, children, and marriage/divorce metadata.
+ */
+function mergeFamily(prev: SimpleFamily | undefined, next: SimpleFamily): SimpleFamily {
+  if (!prev) return next;
+  return {
+    ...prev,
+    ...next,
+    ...((next.husb ?? prev.husb) ? { husb: next.husb ?? prev.husb } : {}),
+    ...((next.wife ?? prev.wife) ? { wife: next.wife ?? prev.wife } : {}),
+    children: mergeUnique(prev.children, next.children),
+    ...((next.marriage ?? prev.marriage) ? { marriage: next.marriage ?? prev.marriage } : {}),
+    ...((next.divorce ?? prev.divorce) ? { divorce: next.divorce ?? prev.divorce } : {}),
+  };
+}
+
 /** Creates the stateful data & media store backing the Topola chart. */
 export function createDataStore(): DataStore {
   let currentData: SimpleData = { individuals: [], families: [] };
@@ -230,20 +284,42 @@ export function createDataStore(): DataStore {
       const indMap = new Map<string, SimpleIndividual>(
         currentData.individuals.map((i) => [i.id, i]),
       );
-      const famMap = new Map<string, SimpleData['families'][number]>(
-        currentData.families.map((f) => [f.id, f]),
-      );
-      const prevCount = indMap.size + famMap.size;
+      const famMap = new Map<string, SimpleFamily>(currentData.families.map((f) => [f.id, f]));
+      let mergedChanges = false;
       for (const r of results) {
-        for (const ind of r.data.individuals) indMap.set(ind.id, ind);
-        for (const fam of r.data.families) famMap.set(fam.id, fam);
+        for (const ind of r.data.individuals) {
+          const prev = indMap.get(ind.id);
+          const merged = mergeIndividual(prev, ind);
+          if (
+            !prev ||
+            merged.famc.length !== prev.famc.length ||
+            merged.fams.length !== prev.fams.length ||
+            merged.mediaIds.length !== prev.mediaIds.length
+          ) {
+            mergedChanges = true;
+          }
+          indMap.set(ind.id, merged);
+        }
+        for (const fam of r.data.families) {
+          const prev = famMap.get(fam.id);
+          const merged = mergeFamily(prev, fam);
+          if (
+            !prev ||
+            merged.children.length !== prev.children.length ||
+            merged.husb !== prev.husb ||
+            merged.wife !== prev.wife
+          ) {
+            mergedChanges = true;
+          }
+          famMap.set(fam.id, merged);
+        }
       }
       currentData = {
         individuals: Array.from(indMap.values()),
         families: Array.from(famMap.values()),
       };
       datasetComplete = false;
-      dataChanged = indMap.size + famMap.size !== prevCount || !currentGraph;
+      dataChanged = mergedChanges || !currentGraph;
     }
 
     const resolvedRootId = rootPersonId ?? currentData.individuals[0]?.id ?? null;

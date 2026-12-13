@@ -99,12 +99,19 @@ export function simpleDataToTopolaModel(
   data: SimpleData,
   mediaUrls: ReadonlyMap<string, string>,
 ): ModelData {
-  const familyIds = new Set(data.families.map((f) => f.id));
+  const familyById = new Map(data.families.map((f) => [f.id, f]));
   const personIds = new Set(data.individuals.map((i) => i.id));
+  const hasLoadedParent = (fid: string): boolean => {
+    const fam = familyById.get(fid);
+    return Boolean(
+      fam && ((fam.husb && personIds.has(fam.husb)) || (fam.wife && personIds.has(fam.wife))),
+    );
+  };
 
   const indis: PersonRecord[] = data.individuals.map((ind: SimpleIndividual) => {
-    const famc = ind.famc.find((fid) => familyIds.has(fid));
-    const fams = ind.fams.filter((fid) => familyIds.has(fid));
+    const famc =
+      ind.famc.find((fid) => hasLoadedParent(fid)) ?? ind.famc.find((fid) => familyById.has(fid));
+    const fams = ind.fams.filter((fid) => familyById.has(fid));
     const maiden = ind.alternateNames?.find((n) => n.surname && n.surname !== ind.name.surname);
 
     const images = ind.mediaIds
