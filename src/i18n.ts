@@ -27,7 +27,9 @@ export const I18N = {
     descendantGens: 'Descendant Generations',
     fitView: 'Fit',
     resetRoot: 'Center on Selected',
-    partialNotice: 'Showing a bounded neighborhood around the root person (remote data source).',
+    partialNotice:
+      'Showing nearby generations only (online source). Double-click another person to load more.',
+    dismissNotice: 'Dismiss',
     empty: 'No family members to display.',
   },
   pl: {
@@ -55,7 +57,9 @@ export const I18N = {
     descendantGens: 'Pokolenia potomków',
     fitView: 'Dopasuj',
     resetRoot: 'Ustaw jako korzeń',
-    partialNotice: 'Wyświetlanie ograniczonego sąsiedztwa wokół osoby głównej (źródło zdalne).',
+    partialNotice:
+      'Pokazano tylko najbliższe pokolenia (źródło online). Kliknij inną osobę dwukrotnie, aby doczytać dalej.',
+    dismissNotice: 'Zamknij',
     empty: 'Brak osób do wyświetlenia.',
   },
 } as const;

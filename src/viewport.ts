@@ -41,6 +41,7 @@ export function createViewport(): ChartViewport {
   let viewportEl: HTMLDivElement | null = null;
   let toolbarEl: HTMLDivElement | null = null;
   let noticeEl: HTMLDivElement | null = null;
+  let noticeDismissed = false;
 
   let zoom = 1;
   let panX = 24;
@@ -69,7 +70,7 @@ export function createViewport(): ChartViewport {
 
     noticeEl = document.createElement('div');
     noticeEl.style.cssText =
-      'display:none;position:absolute;top:10px;left:12px;z-index:10;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:6px 12px;border-radius:8px;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,0.08);';
+      'display:none;position:absolute;top:10px;left:12px;z-index:10;align-items:center;gap:8px;max-width:min(520px,calc(100% - 24px));background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:6px 10px 6px 12px;border-radius:8px;font-size:12px;line-height:1.35;box-shadow:0 1px 3px rgba(0,0,0,0.08);';
     app.appendChild(noticeEl);
 
     toolbarEl = document.createElement('div');
@@ -163,15 +164,31 @@ export function createViewport(): ChartViewport {
     applyTransform({ animate: options?.animate });
   }
 
-  /** Shows or hides the top-left partial-dataset banner for bounded remote data sources. */
+  /** Shows or hides the top-left partial-dataset banner for bounded remote data sources (with dismiss button). */
   function setPartialNotice(visible: boolean, locale: string) {
     if (!noticeEl) return;
-    if (visible) {
-      noticeEl.textContent = tr(locale).partialNotice;
-      noticeEl.style.display = 'block';
-    } else {
+    if (!visible || noticeDismissed) {
       noticeEl.style.display = 'none';
+      return;
     }
+    const s = tr(locale);
+    noticeEl.innerHTML = '';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = s.partialNotice;
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '×';
+    closeBtn.title = s.dismissNotice;
+    closeBtn.setAttribute('aria-label', s.dismissNotice);
+    closeBtn.style.cssText =
+      'border:0;background:transparent;color:#92400e;font-size:16px;line-height:1;padding:0 2px;cursor:pointer;flex-shrink:0;border-radius:4px;';
+    closeBtn.onclick = () => {
+      noticeDismissed = true;
+      if (noticeEl) noticeEl.style.display = 'none';
+    };
+    noticeEl.appendChild(textSpan);
+    noticeEl.appendChild(closeBtn);
+    noticeEl.style.display = 'flex';
   }
 
   /** Renders a localized empty-state placeholder inside the SVG when there are no individuals to display. */

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.3] - 2026-12-14
+
+- Show the remote-source partial-dataset notice only in All Relatives mode, clarify the EN/PL wording, and add a dismiss button to hide it
+
 ## [0.1.2] - 2026-12-13
 
 - Load portrait thumbnails asynchronously in the background after initial chart render so switching visualizations is not blocked on portrait fetches

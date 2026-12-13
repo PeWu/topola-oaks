@@ -199,7 +199,9 @@ function drawChart(options: { animate: boolean; rebuildConfig: boolean; resetPos
   const svgEl = viewport.getSvg();
   if (!svgEl) return;
 
-  viewport.setPartialNotice(!dataStore.isComplete(), locale);
+  const showRelativesPartialNotice =
+    !dataStore.isComplete() && String(settings.chartType ?? 'hourglass') === 'relatives';
+  viewport.setPartialNotice(showRelativesPartialNotice, locale);
 
   const graph = dataStore.getGraph();
   if (!rootPersonId || dataStore.getData().individuals.length === 0 || !graph) {
