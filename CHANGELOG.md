@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.1] - 2026-12-13
+
+- Fix missing ancestors on lazy remote sources (such as WikiTree) in Hourglass view by merging ancestor and descendant subgraphs without dropping parent links
+- Prefer parent families with loaded parents when adapting merged subgraphs into Topola
+
 ## [0.1.0] - 2026-12-09
 
 - Initial standalone OAKS v1 release powered by topola@4.0.0
