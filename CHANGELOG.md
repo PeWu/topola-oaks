@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.4] - 2026-12-14
+
+- Update `jspdf` dependency to `^4.2.0`
+
 ## [0.1.3] - 2026-12-14
 
 - Show the remote-source partial-dataset notice only in All Relatives mode, clarify the EN/PL wording, and add a dismiss button to hide it
