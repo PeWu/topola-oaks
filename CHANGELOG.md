@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.5] - 2026-12-16
+
+- Add Polish (`pl`) title and description to `manifest.locales`
+
 ## [0.1.4] - 2026-12-14
 
 - Update `jspdf` dependency to `^4.2.0`
