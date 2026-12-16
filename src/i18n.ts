@@ -56,7 +56,7 @@ export const I18N = {
     ancestorGens: 'Pokolenia przodków',
     descendantGens: 'Pokolenia potomków',
     fitView: 'Dopasuj',
-    resetRoot: 'Ustaw jako korzeń',
+    resetRoot: 'Pokaż drzewo dla tej osoby',
     partialNotice:
       'Pokazano tylko najbliższe pokolenia (źródło online). Kliknij inną osobę dwukrotnie, aby doczytać dalej.',
     dismissNotice: 'Zamknij',
