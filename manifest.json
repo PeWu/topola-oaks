@@ -4,7 +4,7 @@
   "description": "Interactive family tree visualization powered by Topola: hourglass, ancestor, descendant, and relatives charts with SVG, PNG, PDF, and print exports.",
   "locales": {
     "pl": {
-      "title": "Wykres drzewa Topola",
+      "title": "Interaktywne drzewo",
       "description": "Interaktywna wizualizacja drzewa genealogicznego oparta na Topoli: wykresy klepsydrowe, przodków, potomków i krewnych z eksportem do SVG, PNG, PDF i druku."
     }
   },
