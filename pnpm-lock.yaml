@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@oaksjs/plugin':
-        specifier: ^0.1.1
-        version: 0.1.1
+        specifier: ^0.1.2
+        version: 0.1.2
       jspdf:
         specifier: ^4.2.0
         version: 4.2.1
@@ -198,8 +198,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@oaksjs/plugin@0.1.1':
-    resolution: {integrity: sha512-bpJ6LgXIqa8zg4QersVr8Hsgbb/kVQgzSe8PkKmRjalARiTn12jSseaPo6UXcTWWhKRmy8b+jcHBJYvowwwvCA==}
+  '@oaksjs/plugin@0.1.2':
+    resolution: {integrity: sha512-K89vkqEJMbzf3woGRGKDrSaacU4P5fw0IlbgCyNpa15CxJIQT/aJFe/IW0gh9fqM14DWzzC5OtBG8QcewAMksg==}
 
   '@oaksjs/shell@0.1.1':
     resolution: {integrity: sha512-2FKdj0Pgi41HcDC0GjlG8GcEp21HqJm9I6VUbM0X8d1Dcz7TYt4yrXvZ5Fp5T+OMmMxi8jgyX1vXLT7dEL3dYw==}
@@ -226,6 +226,7 @@ packages:
 
   concat-stream@2.0.0:
     resolution: {integrity: sha512-MWufYdFw53ccGjCA+Ol7XJYpAlW6/prSMzuPOTRnJGcGzuhLn4Scrz7qf6o8bROZ514ltazcIFJZevcfbo0x7A==}
+    engines: {'0': node >= 6.0}
 
   core-js@3.51.0:
     resolution: {integrity: sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw==}
@@ -459,7 +460,7 @@ snapshots:
 
   '@oaksjs/datasource@0.1.1':
     dependencies:
-      '@oaksjs/plugin': 0.1.1
+      '@oaksjs/plugin': 0.1.2
       '@oaksjs/shell': 0.1.1
       fflate: 0.8.4
       parse-gedcom: 1.0.5
@@ -467,15 +468,15 @@ snapshots:
   '@oaksjs/devtools@0.2.0':
     dependencies:
       '@oaksjs/datasource': 0.1.1
-      '@oaksjs/plugin': 0.1.1
+      '@oaksjs/plugin': 0.1.2
       '@oaksjs/shell': 0.1.1
       esbuild: 0.25.12
 
-  '@oaksjs/plugin@0.1.1': {}
+  '@oaksjs/plugin@0.1.2': {}
 
   '@oaksjs/shell@0.1.1':
     dependencies:
-      '@oaksjs/plugin': 0.1.1
+      '@oaksjs/plugin': 0.1.2
 
   '@types/pako@2.0.4': {}
 
