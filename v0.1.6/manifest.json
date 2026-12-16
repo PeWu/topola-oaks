@@ -1,0 +1,87 @@
+{
+  "id": "topola-oaks",
+  "title": "Topola Tree Chart",
+  "description": "Interactive family tree visualization powered by Topola: hourglass, ancestor, descendant, and relatives charts with SVG, PNG, PDF, and print exports.",
+  "locales": {
+    "pl": {
+      "title": "Interaktywne drzewo",
+      "description": "Interaktywna wizualizacja drzewa genealogicznego oparta na Topoli: wykresy klepsydrowe, przodków, potomków i krewnych z eksportem do SVG, PNG, PDF i druku."
+    }
+  },
+  "author": "Przemek Wiech",
+  "homepageUrl": "https://github.com/PeWu/topola-oaks",
+  "protocolVersion": "1",
+  "networkAccess": [],
+  "supportedFormats": [
+    "simple"
+  ],
+  "capabilities": {
+    "queries": [
+      "getAncestors",
+      "getDescendants",
+      "getAll"
+    ],
+    "requiresCompleteDataset": false
+  },
+  "version": "0.1.6",
+  "license": "Apache-2.0",
+  "repositoryUrl": "https://github.com/PeWu/topola-oaks",
+  "readme": "Interactive genealogy chart powered by **Topola**. Explore ancestors, descendants, hourglass trees, and extended relatives with smooth animated transitions, collapsible branches, and portrait avatars.\n\n### Highlights\n\n- **Click once** to select a person; **click again** to smoothly re-center the chart on them.\n- Switch between **Hourglass**, **Ancestors**, **Descendants**, and **All Relatives** in one click.\n- Supports **Detailed** and **Compact** card layouts in **Horizontal** or **Vertical** orientation.\n- Exports publication-ready **SVG**, **PNG**, **PDF**, and print layouts.\n- Runs 100% offline inside a zero-egress browser sandbox.",
+  "changelog": [
+    {
+      "version": "0.1.6",
+      "date": "2026-12-16",
+      "changes": [
+        "Update Polish `resetRoot` button label to \"Pokaż drzewo dla tej osoby\""
+      ]
+    },
+    {
+      "version": "0.1.5",
+      "date": "2026-12-16",
+      "changes": [
+        "Add Polish (`pl`) title and description to `manifest.locales`"
+      ]
+    },
+    {
+      "version": "0.1.4",
+      "date": "2026-12-14",
+      "changes": [
+        "Update `jspdf` dependency to `^4.2.0`"
+      ]
+    },
+    {
+      "version": "0.1.3",
+      "date": "2026-12-14",
+      "changes": [
+        "Show the remote-source partial-dataset notice only in All Relatives mode, clarify the EN/PL wording, and add a dismiss button to hide it"
+      ]
+    },
+    {
+      "version": "0.1.2",
+      "date": "2026-12-13",
+      "changes": [
+        "Load portrait thumbnails asynchronously in the background after initial chart render so switching visualizations is not blocked on portrait fetches"
+      ]
+    },
+    {
+      "version": "0.1.1",
+      "date": "2026-12-13",
+      "changes": [
+        "Fix missing ancestors on lazy remote sources (such as WikiTree) in Hourglass view by merging ancestor and descendant subgraphs without dropping parent links",
+        "Prefer parent families with loaded parents when adapting merged subgraphs into Topola"
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-09",
+      "changes": [
+        "Initial standalone OAKS v1 release powered by topola@4.0.0",
+        "Supports Hourglass, Ancestors, Descendants, and All Relatives layouts in Detailed or Compact mode",
+        "Includes collapsible branches, portrait avatars, EN/PL localization, and SVG/PNG/PDF/print exports"
+      ]
+    }
+  ],
+  "releaseDate": "2026-12-16",
+  "bundleUrl": "https://pewu.github.io/topola-oaks/v0.1.6/plugin.js",
+  "sha256": "815c3e1d85d4728efb913327e950d46a941e0d6ca3152405a990c76320e248ae"
+}
