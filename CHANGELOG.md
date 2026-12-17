@@ -2,19 +2,19 @@
 
 ## [0.1.6] - 2026-12-16
 
-- Update Polish `resetRoot` button label to "Pokaż drzewo dla tej osoby"
+- Update Polish re-root button label to "Pokaż drzewo dla tej osoby"
 
 ## [0.1.5] - 2026-12-16
 
-- Add Polish (`pl`) title and description to `manifest.locales`
+- Add Polish title and description to the plugin manifest
 
 ## [0.1.4] - 2026-12-14
 
-- Update `jspdf` dependency to `^4.2.0`
+- Update PDF export library (jsPDF) to 4.2.0
 
 ## [0.1.3] - 2026-12-14
 
-- Show the remote-source partial-dataset notice only in All Relatives mode, clarify the EN/PL wording, and add a dismiss button to hide it
+- Show the remote-source partial-dataset notice only in All relatives mode, clarify the EN/PL wording, and add a dismiss button to hide it
 
 ## [0.1.2] - 2026-12-13
 
@@ -27,6 +27,6 @@
 
 ## [0.1.0] - 2026-12-09
 
-- Initial standalone OAKS v1 release powered by topola@4.0.0
-- Supports Hourglass, Ancestors, Descendants, and All Relatives layouts in Detailed or Compact mode
+- Initial standalone OAKS v1 release powered by Topola 4.0
+- Supports Hourglass, Ancestors, Descendants, and All relatives layouts in Detailed or Compact mode
 - Includes collapsible branches, portrait avatars, EN/PL localization, and SVG/PNG/PDF/print exports
