@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.7] - 2026-12-17
+
+- Polish English and Polish UI copy, docs, and manifest
+
 ## [0.1.6] - 2026-12-16
 
 - Update Polish re-root button label to "Pokaż drzewo dla tej osoby"
