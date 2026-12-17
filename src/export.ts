@@ -4,6 +4,7 @@
 
 import type { ExportFormat, ExportResult } from '@oaksjs/plugin';
 import { jsPDF } from 'jspdf';
+import { tr } from './i18n.js';
 
 /**
  * Clones the live SVG into a clean, self-contained SVG string: strips interactive expanders,
@@ -91,6 +92,7 @@ export async function exportChart(
   format: ExportFormat,
   svgEl: SVGSVGElement | null,
   chartSize: [number, number],
+  locale = 'en',
 ): Promise<ExportResult> {
   if (format === 'svg') {
     const svg = await serializeStandaloneSvg(svgEl, chartSize);
@@ -121,9 +123,11 @@ export async function exportChart(
   }
   // `print-html`: wrap standalone SVG in a minimal printable document
   const svg = await serializeStandaloneSvg(svgEl, chartSize);
+  const lang = locale.startsWith('pl') ? 'pl' : 'en';
+  const title = tr(locale).printTitle;
   return {
     mimeType: 'text/html',
-    data: `<!DOCTYPE html><html><head><title>Topola Family Tree</title><style>@page{margin:10mm;}body{margin:0;display:flex;justify-content:center;align-items:flex-start;background:#fff;}svg{max-width:100%;height:auto;}</style></head><body>${svg}</body></html>`,
+    data: `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${title}</title><style>@page{margin:10mm;}body{margin:0;display:flex;justify-content:center;align-items:flex-start;background:#fff;}svg{max-width:100%;height:auto;}</style></head><body>${svg}</body></html>`,
     filename: 'topola-tree.html',
   };
 }

@@ -86,7 +86,7 @@ export function createViewport(): ChartViewport {
     svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svgEl.id = 'topola-chart';
     svgEl.setAttribute('role', 'img');
-    svgEl.setAttribute('aria-label', 'Topola Family Tree');
+    svgEl.setAttribute('aria-label', tr('en').chartAriaLabel);
     svgEl.style.cssText = 'transform-origin:0 0;display:block;overflow:visible;';
     viewportEl.appendChild(svgEl);
 
@@ -197,10 +197,11 @@ export function createViewport(): ChartViewport {
     svgEl.innerHTML = `<text x="24" y="40" fill="#64748b" font-size="14">${tr(locale).empty}</text>`;
   }
 
-  /** Re-renders the bottom-right zoom/fit buttons and optional "Center on Selected" control. */
+  /** Re-renders the bottom-right zoom/fit buttons and optional re-root control, and syncs localized ARIA labels. */
   function renderToolbar({ locale, showResetRoot, onResetRoot }: ToolbarState) {
     if (!toolbarEl) return;
     const s = tr(locale);
+    svgEl?.setAttribute('aria-label', s.chartAriaLabel);
     toolbarEl.innerHTML = '';
 
     const btnStyle =
@@ -216,7 +217,8 @@ export function createViewport(): ChartViewport {
 
     const minusBtn = document.createElement('button');
     minusBtn.textContent = '−';
-    minusBtn.title = 'Zoom out';
+    minusBtn.title = s.zoomOut;
+    minusBtn.setAttribute('aria-label', s.zoomOut);
     minusBtn.style.cssText = btnStyle;
     minusBtn.onclick = () => {
       zoom = Math.max(0.15, zoom * 0.85);
@@ -232,7 +234,8 @@ export function createViewport(): ChartViewport {
 
     const plusBtn = document.createElement('button');
     plusBtn.textContent = '+';
-    plusBtn.title = 'Zoom in';
+    plusBtn.title = s.zoomIn;
+    plusBtn.setAttribute('aria-label', s.zoomIn);
     plusBtn.style.cssText = btnStyle;
     plusBtn.onclick = () => {
       zoom = Math.min(3, zoom * 1.18);

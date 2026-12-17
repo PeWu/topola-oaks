@@ -4,8 +4,8 @@
   "description": "Interactive family tree visualization powered by Topola: hourglass, ancestor, descendant, and relatives charts with SVG, PNG, PDF, and print exports.",
   "locales": {
     "pl": {
-      "title": "Interaktywne drzewo",
-      "description": "Interaktywna wizualizacja drzewa genealogicznego oparta na Topoli: wykresy klepsydrowe, przodków, potomków i krewnych z eksportem do SVG, PNG, PDF i druku."
+      "title": "Drzewo rodzinne Topola",
+      "description": "Interaktywna wizualizacja drzewa rodzinnego oparta na Topoli: wykres klepsydrowy oraz wykresy przodków, potomków i krewnych z eksportem do SVG, PNG i PDF oraz obsługą drukowania."
     }
   },
   "author": "Przemek Wiech",

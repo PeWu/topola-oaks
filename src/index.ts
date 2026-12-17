@@ -317,6 +317,6 @@ createPlugin<'simple'>({
   },
   /** Exports the current chart view as standalone SVG, PNG, PDF, or printable HTML. */
   async onExport(format) {
-    return exportChart(format, viewport.getSvg(), viewport.getChartSize());
+    return exportChart(format, viewport.getSvg(), viewport.getChartSize(), locale);
   },
 });
