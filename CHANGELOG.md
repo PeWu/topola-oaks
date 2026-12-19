@@ -2,7 +2,9 @@
 
 ## [0.1.8] - 2026-12-19
 
-- Support light and dark themes via `onThemeChange` and `--oaks-*` CSS tokens.\n- Highlight the selected person card on `onSelectedPersonChange` and add a bottom-left selection & re-root pill.\n- Standardize the bottom-right zoom/fit toolbar, viewport-centered button zoom, ResizeObserver auto-fit, and centered empty state.
+- Support light and dark themes via `onThemeChange` and `--oaks-*` CSS tokens.
+- Highlight the selected person card on `onSelectedPersonChange` and add a bottom-left selection & re-root pill.
+- Standardize the bottom-right zoom/fit toolbar, viewport-centered button zoom, ResizeObserver auto-fit, and centered empty state.
 
 ## [0.1.7] - 2026-12-17
 
