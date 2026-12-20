@@ -6,16 +6,18 @@
  * and standalone exports to focused modules.
  */
 
-import {
-  createPlugin,
-  type ExportFormat,
-  type InitPayload,
-  type OaksPluginCallbacks,
-  type OaksPluginContext,
-  type SettingsValues,
+import type {
+  ExportFormat,
+  InitPayload,
+  OaksPluginCallbacks,
+  OaksPluginContext,
+  SettingsValues,
+  ThemeMode,
 } from '@oaksjs/plugin';
 import {
+  autoMountPlugin,
   createRenderController,
+  formatPersonDisplayName,
   isCancelledError,
   mergeSettings,
   type RenderToken,
@@ -75,6 +77,7 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
 
   let ctxRef: OaksPluginContext<'simple'> | null = null;
   let locale = 'en';
+  let theme: ThemeMode = 'light';
   let rootPersonId: string | null = null;
   let selectedPersonId: string | null = null;
   let settings: SettingsValues = { ...DEFAULT_SETTINGS };
@@ -127,11 +130,7 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
     const showResetRoot = Boolean(selectedPersonId && selectedPersonId !== rootPersonId);
     const selectedIndi = dataStore.getPerson(selectedPersonId);
     const selectedName = selectedIndi
-      ? selectedIndi.name.full?.trim() ||
-        [selectedIndi.name.given?.trim(), selectedIndi.name.surname?.trim()]
-          .filter(Boolean)
-          .join(' ') ||
-        tr(locale).unnamed
+      ? formatPersonDisplayName(selectedIndi, tr(locale).unnamed)
       : selectedPersonId;
     viewport.renderChrome({
       locale,
@@ -141,6 +140,29 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
         if (selectedPersonId) ctxRef?.setRootPerson(selectedPersonId);
       },
     });
+  }
+
+  /** Shows a recoverable in-pane error notice/empty state while keeping any existing chart interactive. */
+  function handleQueryError(err: unknown) {
+    if (isCancelledError(err)) return;
+    if (chartInstance) {
+      viewport.setErrorNotice(locale);
+    } else {
+      viewport.renderError(locale);
+      syncToolbar();
+    }
+  }
+
+  /** Returns dark-mode Topola theme overrides (links and expanders) when dark theme is active. */
+  function getChartTheme(): Partial<TextBoxTheme> | undefined {
+    if (theme === 'dark') {
+      return {
+        linkColor: '#64748b',
+        expanderFill: '#1e293b',
+        expanderStroke: '#cbd5e1',
+      };
+    }
+    return undefined;
   }
 
   /** Fetches missing portraits in the background and refreshes cards in place without blocking initial render. */
@@ -204,11 +226,14 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
       ctxRef?.selectPerson(info.id);
       if (isActivate && info.id !== rootPersonId) {
         // Double-click (or keyboard Enter) smoothly glides/re-roots on the clicked person
+        const prevRootId = rootPersonId;
+        const prevBaseGeneration = baseGeneration;
         rootPersonId = info.id;
         baseGeneration = info.generation;
         ctxRef?.setRootPerson(info.id);
         if (ctxRef?.init.sourceInfo.isEager && chartInstance) {
           const token = renderController.begin();
+          viewport.resetZoomFlag();
           shouldResetPositionOnLayout = true;
           chartInstance.update(
             { startIndi: rootPersonId, baseGeneration, collapsed },
@@ -231,12 +256,11 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
               scheduleBackgroundMedia(activeCtx, token);
             })
             .catch((err) => {
-              if (!isCancelledError(err)) {
-                activeCtx.reportFatalError(
-                  err instanceof Error ? err.message : String(err),
-                  err instanceof Error ? err.stack : undefined,
-                );
+              if (chartInstance) {
+                rootPersonId = prevRootId;
+                baseGeneration = prevBaseGeneration;
               }
+              handleQueryError(err);
             });
         }
       } else if (prevSelected === info.id && info.id === rootPersonId && isActivate) {
@@ -290,16 +314,25 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
             showOccupations,
           });
 
+    const chartTheme = getChartTheme();
+    const strings = tr(locale);
+
     // Topola's `hourglass` layout handles Ancestors, Descendants, and Hourglass via generation caps
     return {
       graph,
       chart: chartType === 'relatives' ? 'relatives' : 'hourglass',
       direction,
+      maxNodes: 20_000,
       animate: true,
       expanders: true,
       keyboard: true,
+      expanderLabel: ({ slot }) =>
+        slot === 'children' ? strings.expanderChildren : strings.expanderParents,
+      personLabel: ({ personId }) =>
+        formatPersonDisplayName(dataStore.getPerson(personId), strings.unnamed),
       nodePlugin,
       schemes,
+      ...(chartTheme ? { theme: chartTheme } : {}),
       ...(chartType === 'ancestors'
         ? { maxDescendantGenerations: 0, maxAncestorGenerations: ancGens }
         : {}),
@@ -382,20 +415,25 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
           savedCollapsed.filter((item): item is ExpanderKey => typeof item === 'string'),
         );
       }
+      theme = init.theme;
       viewport.setTheme(init.theme);
       viewport.ensureMounted();
-      await renderController.run(async (token) => {
-        const { resolvedRootId } = await dataStore.fetchData(
-          ctx,
-          { rootPersonId, selectedPersonId, settings, locale },
-          token.signal,
-        );
-        if (!token.isCurrent()) return;
-        rootPersonId = resolvedRootId;
-        // Initial paint jumps cleanly into view; subsequent clicks & navigation glide with animations
-        drawChart({ animate: false, rebuildConfig: true, resetPosition: true });
-        scheduleBackgroundMedia(ctx, token);
-      });
+      try {
+        await renderController.run(async (token) => {
+          const { resolvedRootId } = await dataStore.fetchData(
+            ctx,
+            { rootPersonId, selectedPersonId, settings, locale },
+            token.signal,
+          );
+          if (!token.isCurrent()) return;
+          rootPersonId = resolvedRootId;
+          // Initial paint jumps cleanly into view; subsequent clicks & navigation glide with animations
+          drawChart({ animate: false, rebuildConfig: true, resetPosition: true });
+          scheduleBackgroundMedia(ctx, token);
+        });
+      } catch (err) {
+        handleQueryError(err);
+      }
       return {
         settingsSchema: buildSettingsSchema(locale),
         supportedExports: ['svg', 'png', 'pdf', 'print-html'] satisfies ExportFormat[],
@@ -407,18 +445,26 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
       if (personId === rootPersonId && chartInstance) {
         return;
       }
+      const prevRootId = rootPersonId;
       rootPersonId = personId;
-      await renderController.run(async (token) => {
-        const { graphChanged, resolvedRootId } = await dataStore.fetchData(
-          ctx,
-          { rootPersonId, selectedPersonId, settings, locale },
-          token.signal,
-        );
-        if (!token.isCurrent()) return;
-        rootPersonId = resolvedRootId;
-        drawChart({ animate: true, rebuildConfig: graphChanged, resetPosition: true });
-        scheduleBackgroundMedia(ctx, token);
-      });
+      try {
+        await renderController.run(async (token) => {
+          const { graphChanged, resolvedRootId } = await dataStore.fetchData(
+            ctx,
+            { rootPersonId, selectedPersonId, settings, locale },
+            token.signal,
+          );
+          if (!token.isCurrent()) return;
+          rootPersonId = resolvedRootId;
+          drawChart({ animate: true, rebuildConfig: graphChanged, resetPosition: true });
+          scheduleBackgroundMedia(ctx, token);
+        });
+      } catch (err) {
+        if (chartInstance) {
+          rootPersonId = prevRootId;
+        }
+        handleQueryError(err);
+      }
     },
     /** Syncs local selection state, card highlight, and the selection pill when the host shell selects a person. */
     onSelectedPersonChange(personId) {
@@ -430,23 +476,31 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
       syncToolbar();
     },
     /** Applies light/dark theme tokens when the host shell switches themes. */
-    onThemeChange(theme) {
-      viewport.setTheme(theme);
+    onThemeChange(nextTheme) {
+      theme = nextTheme;
+      viewport.setTheme(nextTheme);
+      if (chartInstance && rootPersonId) {
+        drawChart({ animate: false, rebuildConfig: true, resetPosition: false });
+      }
     },
     /** Applies updated chart settings, fetches any newly required generations, and re-renders. */
     async onSettingsChange(nextSettings, ctx) {
       settings = mergeSettings(DEFAULT_SETTINGS, nextSettings);
-      await renderController.run(async (token) => {
-        const { resolvedRootId } = await dataStore.fetchData(
-          ctx,
-          { rootPersonId, selectedPersonId, settings, locale },
-          token.signal,
-        );
-        if (!token.isCurrent()) return;
-        rootPersonId = resolvedRootId;
-        drawChart({ animate: true, rebuildConfig: true, resetPosition: true });
-        scheduleBackgroundMedia(ctx, token);
-      });
+      try {
+        await renderController.run(async (token) => {
+          const { resolvedRootId } = await dataStore.fetchData(
+            ctx,
+            { rootPersonId, selectedPersonId, settings, locale },
+            token.signal,
+          );
+          if (!token.isCurrent()) return;
+          rootPersonId = resolvedRootId;
+          drawChart({ animate: true, rebuildConfig: true, resetPosition: true });
+          scheduleBackgroundMedia(ctx, token);
+        });
+      } catch (err) {
+        handleQueryError(err);
+      }
     },
     /** Updates the active locale, pushes a localized settings schema to the shell, and redraws labels. */
     onLocaleChange(nextLocale, ctx) {
@@ -468,9 +522,4 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
   };
 }
 
-const isVitest = Boolean(
-  (globalThis as { process?: { env?: { VITEST?: string } } }).process?.env?.VITEST,
-);
-if (typeof window !== 'undefined' && !isVitest) {
-  createPlugin<'simple'>(createTopolaPluginCallbacks());
-}
+autoMountPlugin<'simple'>(createTopolaPluginCallbacks);

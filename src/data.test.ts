@@ -287,4 +287,72 @@ describe('createDataStore', () => {
     expect(secondGraph).not.toBeNull();
     expect(secondGraph).not.toBe(firstGraph);
   });
+
+  it('merges occupations, titles, notes, and alternateNames and detects enrichment', async () => {
+    const store = createDataStore();
+    let call = 0;
+    const getAncestors = vi.fn(async () => {
+      call += 1;
+      if (call === 1) {
+        return {
+          format: 'simple' as const,
+          data: {
+            individuals: [
+              makePerson('I1', {
+                occupations: ['Farmer'],
+                titles: ['Mr'],
+                notes: ['First note'],
+                alternateNames: [{ full: 'Jan Nowak', surname: 'Nowak' }],
+              }),
+            ],
+            families: [],
+          },
+          complete: false,
+        };
+      }
+      return {
+        format: 'simple' as const,
+        data: {
+          individuals: [
+            makePerson('I1', {
+              occupations: ['Farmer', 'Blacksmith'],
+              titles: ['Dr'],
+              notes: ['Second note'],
+              alternateNames: [
+                { full: 'Jan Nowak', surname: 'Nowak' },
+                { full: 'Jan Kowal', surname: 'Kowal' },
+              ],
+            }),
+          ],
+          families: [],
+        },
+        complete: false,
+      };
+    });
+
+    const ctx = makeMockCtx({ isEager: false, getAncestors });
+
+    await store.fetchData(ctx, {
+      rootPersonId: 'I1',
+      selectedPersonId: null,
+      settings: { ...DEFAULT_SETTINGS, chartType: 'ancestors' },
+    });
+
+    const enriched = await store.fetchData(ctx, {
+      rootPersonId: 'I1',
+      selectedPersonId: null,
+      settings: { ...DEFAULT_SETTINGS, chartType: 'ancestors' },
+    });
+
+    expect(enriched.graphChanged).toBe(true);
+    expect(store.getPerson('I1')).toMatchObject({
+      occupations: ['Farmer', 'Blacksmith'],
+      titles: ['Mr', 'Dr'],
+      notes: ['First note', 'Second note'],
+      alternateNames: [
+        { full: 'Jan Nowak', surname: 'Nowak' },
+        { full: 'Jan Kowal', surname: 'Kowal' },
+      ],
+    });
+  });
 });

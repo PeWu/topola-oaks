@@ -35,6 +35,9 @@ export const I18N = {
       'Showing nearby generations only (online source). Double-click a person to load more.',
     dismissNotice: 'Dismiss',
     empty: 'No people to display.',
+    loadError: 'Could not load genealogy data. Try again or select another person.',
+    expanderParents: 'Parents',
+    expanderChildren: 'Children',
     unnamed: 'N.N.',
   },
   pl: {
@@ -70,6 +73,10 @@ export const I18N = {
       'Pokazano tylko najbliższe pokolenia (źródło online). Kliknij dwukrotnie inną osobę, aby wczytać kolejne pokolenia.',
     dismissNotice: 'Zamknij',
     empty: 'Brak osób do wyświetlenia.',
+    loadError:
+      'Nie udało się wczytać danych genealogicznych. Spróbuj ponownie lub wybierz inną osobę.',
+    expanderParents: 'Rodzice',
+    expanderChildren: 'Dzieci',
     unnamed: 'N.N.',
   },
 } as const;

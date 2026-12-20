@@ -166,4 +166,42 @@ describe('export helpers', () => {
     expect(result.filename).toBe('topola-tree.svg');
     expect(result.data).toContain('viewBox="0 0 320 240"');
   });
+
+  it('rejects unsupported export formats', async () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    await expect(
+      exportChart('webp' as unknown as Parameters<typeof exportChart>[0], svg, [320, 240], 'en'),
+    ).rejects.toThrow('Unsupported export format: webp');
+  });
+
+  it('falls back to scale 2 for invalid scale values and throws when 2D context is unavailable', async () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    await expect(renderSvgToCanvas(svg, [300, 200], Number.NaN)).rejects.toThrow(
+      'Canvas 2D context unavailable',
+    );
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillStyle: '',
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:svg-export'),
+      revokeObjectURL: vi.fn(),
+    });
+    class MockImage {
+      onload: (() => void) | null = null;
+      onerror: ((err: unknown) => void) | null = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal('Image', MockImage);
+
+    const canvas = await renderSvgToCanvas(svg, [300, 200], -5);
+    expect(canvas.width).toBe(600);
+    expect(canvas.height).toBe(400);
+  });
 });

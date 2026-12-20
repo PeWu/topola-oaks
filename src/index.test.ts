@@ -239,4 +239,122 @@ describe('topola-oaks protocol & lifecycle', () => {
     expect(document.getElementById('app')?.childNodes.length).toBe(0);
     host.close();
   });
+
+  it('recovers from non-CANCELLED query errors in onInit and subsequent updates without fatal errors', async () => {
+    const initHost = createMockPluginHost({
+      sourceInfo: { isEager: true },
+      onGetAll: async () => {
+        throw new Error('Network offline');
+      },
+    });
+    const initPlugin = createPlugin(createTopolaPluginCallbacks(), { port: initHost.port });
+
+    const ready = await initHost.init({ rootPersonId: 'I1', locale: 'en' });
+    expect(ready.supportedExports).toEqual(['svg', 'png', 'pdf', 'print-html']);
+    expect(initHost.fatalErrors).toEqual([]);
+    const emptyEl = document.querySelector('.oaks-empty') as HTMLElement | null;
+    expect(emptyEl?.hidden).toBe(false);
+    expect(emptyEl?.textContent).toContain('Could not load genealogy data');
+
+    initPlugin.destroy();
+    initHost.close();
+
+    // Subsequent query failure keeps the existing chart mounted and shows a dismissible notice
+    document.body.innerHTML = '<div id="app"></div>';
+    let ancCalls = 0;
+    const updateHost = createMockPluginHost({
+      sourceInfo: { isEager: false },
+      onGetAncestors: async () => {
+        ancCalls += 1;
+        if (ancCalls > 1) {
+          throw new Error('Upstream timeout');
+        }
+        return { format: 'simple', data: SAMPLE_DATA, complete: false };
+      },
+      onGetDescendants: async () => ({
+        format: 'simple',
+        data: { individuals: [], families: [] },
+        complete: false,
+      }),
+    });
+    const updatePlugin = createPlugin(createTopolaPluginCallbacks(), { port: updateHost.port });
+
+    await updateHost.init({ rootPersonId: 'I1', locale: 'en' });
+    expect(mockChartInstances).toHaveLength(1);
+
+    await updateHost.setRootPerson('I2');
+    await updateHost.flush();
+
+    expect(updateHost.fatalErrors).toEqual([]);
+    expect(mockChartInstances[0]!.dispose).not.toHaveBeenCalled();
+    const notice = document.querySelector('.oaks-notice') as HTMLElement | null;
+    expect(notice?.hidden).toBe(false);
+    expect(notice?.textContent).toContain('Could not load genealogy data');
+
+    updatePlugin.destroy();
+    updateHost.close();
+  });
+
+  it('selects on single-click and re-roots on double-click in onPersonClick', async () => {
+    const host = createMockPluginHost({
+      sourceInfo: { isEager: true },
+      defaultData: SAMPLE_DATA,
+    });
+    const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
+
+    await host.init({ rootPersonId: 'I1', selectedPersonId: null, locale: 'pl' });
+    const chart = mockChartInstances[0]!;
+
+    // Verify localized labels & maxNodes cap
+    expect(chart.config.maxNodes).toBe(20_000);
+    expect(
+      chart.config.expanderLabel?.({
+        nodeId: 'N1',
+        slot: 'indiParents',
+        state: 'plus',
+        node: {} as never,
+      }),
+    ).toBe('Rodzice');
+    expect(
+      chart.config.expanderLabel?.({
+        nodeId: 'N1',
+        slot: 'children',
+        state: 'minus',
+        node: {} as never,
+      }),
+    ).toBe('Dzieci');
+    expect(chart.config.personLabel?.({ personId: 'I2', node: {} as never })).toBe('Anna Kowalska');
+
+    // Single click selects only (does not re-root)
+    const updateCallsBefore = chart.update.mock.calls.length;
+    chart.config.onPersonClick?.({
+      id: 'I2',
+      nodeId: 'N2',
+      generation: -1,
+      modifiers: { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false },
+      event: new MouseEvent('click', { detail: 1 }),
+    });
+    await host.flush();
+    expect(host.selectedPeople).toContain('I2');
+    expect(host.rootRequests).toEqual([]);
+    expect(chart.update).toHaveBeenCalledTimes(updateCallsBefore);
+
+    // Double click selects and re-roots
+    chart.config.onPersonClick?.({
+      id: 'I2',
+      nodeId: 'N2',
+      generation: -1,
+      modifiers: { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false },
+      event: new MouseEvent('click', { detail: 2 }),
+    });
+    await host.flush();
+    expect(host.rootRequests).toContain('I2');
+    expect(chart.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startIndi: 'I2', baseGeneration: -1 }),
+      { animate: true },
+    );
+
+    plugin.destroy();
+    host.close();
+  });
 });

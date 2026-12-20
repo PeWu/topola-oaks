@@ -113,23 +113,28 @@ export function simpleDataToTopolaModel(
     const famc =
       ind.famc.find((fid) => hasLoadedParent(fid)) ?? ind.famc.find((fid) => familyById.has(fid));
     const fams = ind.fams.filter((fid) => familyById.has(fid));
-    const maiden = ind.alternateNames?.find((n) => n.surname && n.surname !== ind.name.surname);
-
-    const images = ind.mediaIds
-      .map((mid) => mediaUrls.get(mid))
-      .filter((u): u is string => Boolean(u))
-      .map((url) => ({ url }));
-
     const given = ind.name.given?.trim() || undefined;
     const surname = ind.name.surname?.trim() || undefined;
     const full = ind.name.full?.trim() || undefined;
     const firstName = given ?? (surname ? undefined : (full ?? unnamedLabel));
 
+    const maidenSurname = ind.alternateNames
+      ?.map((n) => n.surname?.trim())
+      .find((s): s is string => Boolean(s) && s !== surname);
+
+    const orderedMediaIds = ind.primaryMediaId
+      ? [ind.primaryMediaId, ...ind.mediaIds.filter((mid) => mid !== ind.primaryMediaId)]
+      : ind.mediaIds;
+    const images = orderedMediaIds
+      .map((mid) => mediaUrls.get(mid))
+      .filter((u): u is string => Boolean(u))
+      .map((url) => ({ url }));
+
     const rec: PersonRecord = {
       id: ind.id,
       firstName,
       lastName: surname,
-      ...(maiden?.surname ? { maidenName: maiden.surname } : {}),
+      ...(maidenSurname ? { maidenName: maidenSurname } : {}),
       ...(famc ? { famc } : {}),
       fams,
       ...(ind.sex !== 'U' ? { sex: ind.sex } : {}),

@@ -51,8 +51,12 @@ export interface ChartViewport {
   recenter(options?: { animate?: boolean }): void;
   /** Shows or hides the partial-neighborhood notice banner for bounded remote sources. */
   setPartialNotice(visible: boolean, locale: string): void;
+  /** Shows a dismissible in-pane query error notice while keeping the existing chart interactive. */
+  setErrorNotice(locale: string): void;
   /** Shows or hides the centered empty-state overlay. */
   renderEmpty(locale: string): void;
+  /** Shows the centered empty-state overlay with a localized query error message. */
+  renderError(locale: string): void;
   /** Hides the empty-state overlay when a chart is rendered. */
   clearEmpty(): void;
   /** Updates the bottom-right zoom/fit toolbar labels and bottom-left selection pill. */
@@ -64,8 +68,7 @@ export interface ChartViewport {
 const TOPOLA_EXTRA_CSS = `[data-theme="dark"] #topola-chart .link {
   stroke: #64748b;
 }
-#topola-chart .person-region.oaks-selected > rect,
-#topola-chart .person-region.oaks-selected .border {
+#topola-chart .person-region.oaks-selected .frame {
   stroke: var(--oaks-accent) !important;
   stroke-width: 3px !important;
 }
@@ -107,8 +110,17 @@ export function createViewport(): ChartViewport {
     inner.setNotice(s.partialNotice, s.dismissNotice);
   }
 
+  function setErrorNotice(locale: string) {
+    const s = tr(locale);
+    inner.setNotice(s.loadError, s.dismissNotice);
+  }
+
   function renderEmpty(locale: string) {
     inner.showEmpty(tr(locale).empty);
+  }
+
+  function renderError(locale: string) {
+    inner.showEmpty(tr(locale).loadError);
   }
 
   function clearEmpty() {
@@ -145,7 +157,9 @@ export function createViewport(): ChartViewport {
     compensateOriginShift: inner.compensateOriginShift,
     recenter: inner.recenter,
     setPartialNotice,
+    setErrorNotice,
     renderEmpty,
+    renderError,
     clearEmpty,
     renderChrome,
     destroy: inner.destroy,

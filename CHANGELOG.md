@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.12] - 2026-12-20
+
+- Upgrade to `topola@^4.2.0`, `@oaksjs/plugin@^0.1.6`, and `@oaksjs/devtools@^0.3.2`
+- Recover gracefully from non-`CANCELLED` query errors with an in-pane notice/error state instead of crashing the chart
+- Localize Topola expander and person `aria-label`s, cap `maxNodes` at 20,000, fix `.frame` selection highlight and dark-mode expander theme tokens
+- Reject unknown export formats, validate export `scale` and canvas context, prioritize `primaryMediaId`, merge occupations/titles/notes/alternateNames, and expand unit tests
+
 ## [0.1.11] - 2026-12-20
 
 - Adopt `@oaksjs/plugin@^0.1.5` (`createSvgViewport`, `inlineSvgBlobImages`, `mergeSettings`) and `@oaksjs/devtools@^0.3.1`

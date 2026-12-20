@@ -10,8 +10,10 @@ import type {
   SimpleEvent,
   SimpleFamily,
   SimpleIndividual,
+  SimpleName,
+  SubgraphResponse,
 } from '@oaksjs/plugin';
-import { createMediaCache, type MediaCache } from '@oaksjs/plugin/helpers';
+import { createMediaCache, isPartialSubgraph, type MediaCache } from '@oaksjs/plugin/helpers';
 import { createModelGraph, type ModelGraph } from 'topola/model';
 import { tr } from './i18n.js';
 import { simpleDataToTopolaModel } from './topola-adapter.js';
@@ -177,6 +179,59 @@ function eventsEqual(a: SimpleEvent | undefined, b: SimpleEvent | undefined): bo
   );
 }
 
+function stringArraysEqual(
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined,
+): boolean {
+  const listA = a ?? [];
+  const listB = b ?? [];
+  if (listA.length !== listB.length) return false;
+  for (let i = 0; i < listA.length; i++) {
+    if (listA[i] !== listB[i]) return false;
+  }
+  return true;
+}
+
+function mergeAlternateNames(
+  prev: readonly SimpleName[] | undefined,
+  next: readonly SimpleName[] | undefined,
+): SimpleName[] | undefined {
+  const a = prev ?? [];
+  const b = next ?? [];
+  if (a.length === 0 && b.length === 0) return undefined;
+  if (b.length === 0) return [...a];
+  if (a.length === 0) return [...b];
+  const seen = new Set(a.map((n) => `${n.full ?? ''}\0${n.given ?? ''}\0${n.surname ?? ''}`));
+  const out = [...a];
+  for (const item of b) {
+    const key = `${item.full ?? ''}\0${item.given ?? ''}\0${item.surname ?? ''}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+function alternateNamesEqual(
+  a: readonly SimpleName[] | undefined,
+  b: readonly SimpleName[] | undefined,
+): boolean {
+  const listA = a ?? [];
+  const listB = b ?? [];
+  if (listA.length !== listB.length) return false;
+  for (let i = 0; i < listA.length; i++) {
+    if (
+      listA[i]!.full !== listB[i]!.full ||
+      listA[i]!.given !== listB[i]!.given ||
+      listA[i]!.surname !== listB[i]!.surname
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Merges two `SimpleIndividual` records for the same person across separate lazy queries
  * (e.g. `getAncestors` + `getDescendants`) without discarding previously loaded links or details.
@@ -192,6 +247,10 @@ function mergeIndividual(
   const primaryMediaId = next.primaryMediaId ?? prev.primaryMediaId;
   const birth = next.birth ?? prev.birth;
   const death = next.death ?? prev.death;
+  const occupations = mergeUnique(prev.occupations ?? [], next.occupations ?? []);
+  const titles = mergeUnique(prev.titles ?? [], next.titles ?? []);
+  const notes = mergeUnique(prev.notes ?? [], next.notes ?? []);
+  const alternateNames = mergeAlternateNames(prev.alternateNames, next.alternateNames);
   return {
     ...prev,
     ...next,
@@ -200,6 +259,7 @@ function mergeIndividual(
       ...(given ? { given } : {}),
       ...(surname ? { surname } : {}),
     },
+    ...(alternateNames ? { alternateNames } : {}),
     sex: next.sex !== 'U' ? next.sex : prev.sex,
     ...(birth ? { birth } : {}),
     ...(death ? { death } : {}),
@@ -207,6 +267,9 @@ function mergeIndividual(
     fams: mergeUnique(prev.fams, next.fams),
     mediaIds: mergeUnique(prev.mediaIds, next.mediaIds),
     ...(primaryMediaId ? { primaryMediaId } : {}),
+    ...(occupations.length > 0 ? { occupations } : {}),
+    ...(titles.length > 0 ? { titles } : {}),
+    ...(notes.length > 0 ? { notes } : {}),
   };
 }
 
@@ -226,7 +289,11 @@ function hasIndividualChanged(
     merged.sex !== prev.sex ||
     merged.primaryMediaId !== prev.primaryMediaId ||
     !eventsEqual(prev.birth, merged.birth) ||
-    !eventsEqual(prev.death, merged.death)
+    !eventsEqual(prev.death, merged.death) ||
+    !stringArraysEqual(prev.occupations, merged.occupations) ||
+    !stringArraysEqual(prev.titles, merged.titles) ||
+    !stringArraysEqual(prev.notes, merged.notes) ||
+    !alternateNamesEqual(prev.alternateNames, merged.alternateNames)
   );
 }
 
@@ -323,8 +390,9 @@ export function createDataStore(): DataStore {
   ): Promise<boolean> {
     if (signal?.aborted) return false;
     const cache = ensureMediaCache(ctx);
-    const ancGens = Number(settings.ancestorGenerations ?? 4);
-    const descGens = Number(settings.descendantGenerations ?? 4);
+    const chartType = String(settings.chartType ?? 'hourglass');
+    const ancGens = chartType === 'descendants' ? 0 : Number(settings.ancestorGenerations ?? 4);
+    const descGens = chartType === 'ancestors' ? 0 : Number(settings.descendantGenerations ?? 4);
     const visible = collectVisibleIndividuals(
       currentData,
       rootPersonId,
@@ -391,17 +459,17 @@ export function createDataStore(): DataStore {
     } else if (ctx.init.sourceInfo.isEager) {
       const all = await ctx.getAll(queryOpts);
       setCurrentData(all.data);
-      datasetComplete = all.complete;
+      datasetComplete = !isPartialSubgraph(all, ctx.init.sourceInfo);
       loadedFullEagerDataset = true;
       dataChanged = true;
     } else if (chartType === 'relatives' || !rootPersonId) {
       const all = await ctx.getAll(queryOpts);
       // Merge into existing cumulative data on lazy sources so previously loaded rootPersonId isn't discarded
       const mergedChanges = mergeIntoCurrentData([all.data]);
-      datasetComplete = all.complete;
+      datasetComplete = !isPartialSubgraph(all, ctx.init.sourceInfo);
       dataChanged = mergedChanges || !currentGraph;
     } else {
-      const queries: Promise<{ data: SimpleData; complete: boolean }>[] = [];
+      const queries: Promise<SubgraphResponse<SimpleData>>[] = [];
       if (chartType === 'hourglass' || chartType === 'ancestors') {
         queries.push(ctx.getAncestors({ personId: rootPersonId, generations: ancGens }, queryOpts));
       }
@@ -413,7 +481,8 @@ export function createDataStore(): DataStore {
       const results = await Promise.all(queries);
       // Merge into existing cumulative data so previous nodes can glide smoothly into their new places
       const mergedChanges = mergeIntoCurrentData(results.map((r) => r.data));
-      datasetComplete = results.length > 0 && results.every((r) => r.complete);
+      datasetComplete =
+        results.length > 0 && results.every((r) => !isPartialSubgraph(r, ctx.init.sourceInfo));
       dataChanged = mergedChanges || !currentGraph;
     }
 

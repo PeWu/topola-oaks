@@ -175,4 +175,40 @@ describe('simpleDataToTopolaModel', () => {
       marriage: { date: { year: 1988 }, place: 'Krakow', confirmed: true },
     });
   });
+
+  it('prepends primaryMediaId ahead of mediaIds (deduplicated) and trims maiden surnames', () => {
+    const data: SimpleData = {
+      individuals: [
+        {
+          id: 'I1',
+          name: { full: 'Maria Kowalska', given: 'Maria', surname: ' Kowalska ' },
+          alternateNames: [
+            { full: 'Maria', surname: '   ' },
+            { full: 'Maria Kowalska', surname: 'Kowalska' },
+            { full: 'Maria Nowak', surname: '  Nowak  ' },
+          ],
+          sex: 'F',
+          famc: [],
+          fams: [],
+          primaryMediaId: 'M_PRIMARY',
+          mediaIds: ['M_OTHER', 'M_PRIMARY', 'M_SECOND'],
+        },
+      ],
+      families: [],
+    };
+
+    const mediaUrls = new Map([
+      ['M_OTHER', 'blob:other'],
+      ['M_PRIMARY', 'blob:primary'],
+      ['M_SECOND', 'blob:second'],
+    ]);
+    const model = simpleDataToTopolaModel(data, mediaUrls);
+
+    expect(model.indis[0].maidenName).toBe('Nowak');
+    expect(model.indis[0].images).toEqual([
+      { url: 'blob:primary' },
+      { url: 'blob:other' },
+      { url: 'blob:second' },
+    ]);
+  });
 });
