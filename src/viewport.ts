@@ -30,10 +30,24 @@ export interface ChartViewport {
   resetZoomFlag(): void;
   /**
    * Positions the chart inside the viewport.
-   * When `origin` is provided, centers on the root person at a comfortable zoom;
+   * When `focus` or `origin` is provided, centers on that point at a comfortable zoom;
    * otherwise fits the full chart bounding box within the viewport.
    */
-  fitToViewport(options?: { animate?: boolean; origin?: [number, number] }): void;
+  fitToViewport(options?: {
+    animate?: boolean;
+    origin?: [number, number];
+    focus?: [number, number];
+  }): void;
+  /**
+   * Adjusts pan offsets when a non-reset layout shifts `layout.origin` (e.g. background
+   * portrait loading or expander toggles) so the visible region stays anchored in place.
+   */
+  compensateOriginShift(
+    nextOrigin: [number, number],
+    options?: { animate?: boolean; focus?: [number, number] },
+  ): void;
+  /** Smoothly recenters the viewport on the last root focus point. */
+  recenter(options?: { animate?: boolean }): void;
   /** Shows or hides the partial-neighborhood notice banner for bounded remote sources. */
   setPartialNotice(visible: boolean, locale: string): void;
   /** Shows or hides the centered empty-state overlay. */
@@ -265,6 +279,7 @@ export function createViewport(): ChartViewport {
   let hasChart = false;
   let hasUserZoomed = false;
   let lastOrigin: [number, number] | undefined;
+  let lastFocusPoint: [number, number] | undefined;
 
   let dragging = false;
   let startX = 0;
@@ -408,35 +423,75 @@ export function createViewport(): ChartViewport {
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
         if (!hasUserZoomed && hasChart) {
-          fitToViewport({ animate: false, origin: lastOrigin });
+          fitToViewport({ animate: false, origin: lastOrigin, focus: lastFocusPoint });
         }
       });
       resizeObserver.observe(viewportEl);
     }
   }
 
-  /** Centers on `origin` at a comfortable zoom, or fits the full chart bounding box inside the viewport. */
-  function fitToViewport(options?: { animate?: boolean; origin?: [number, number] }) {
+  /** Centers on `focus`/`origin` at a comfortable zoom, or fits the full chart bounding box inside the viewport. */
+  function fitToViewport(options?: {
+    animate?: boolean;
+    origin?: [number, number];
+    focus?: [number, number];
+  }) {
     if (!viewportEl) return;
     const vw = viewportEl.clientWidth || 800;
     const vh = viewportEl.clientHeight || 600;
     const [cw, ch] = chartSize;
     if (cw <= 0 || ch <= 0) return;
-    lastOrigin = options?.origin;
 
     if (options?.origin) {
-      const [ox, oy] = options.origin;
+      lastOrigin = options.origin;
+    }
+    const target = options?.focus ?? options?.origin;
+    if (target) {
+      lastFocusPoint = target;
+      const [fx, fy] = target;
       const minFit = Math.min(1, Math.min((vw - 48) / cw, (vh - 48) / ch));
       zoom = Math.max(minFit, Math.min(zoom, 1.5));
-      panX = cw * zoom <= vw - 32 ? (vw - cw * zoom) / 2 : vw / 2 - ox * zoom;
-      panY = ch * zoom <= vh - 32 ? (vh - ch * zoom) / 2 : vh / 2 - oy * zoom;
+      panX = cw * zoom <= vw - 32 ? (vw - cw * zoom) / 2 : vw / 2 - fx * zoom;
+      panY = ch * zoom <= vh - 32 ? (vh - ch * zoom) / 2 : vh / 2 - fy * zoom;
     } else {
+      lastFocusPoint = undefined;
       const scale = Math.min(1, Math.min((vw - 48) / cw, (vh - 48) / ch));
       zoom = Math.max(0.2, scale);
       panX = Math.max(24, (vw - cw * zoom) / 2);
       panY = Math.max(24, (vh - ch * zoom) / 2);
     }
     applyTransform({ animate: options?.animate });
+  }
+
+  /** Shifts pan offsets to cancel a `layout.origin` delta on non-reset layouts. */
+  function compensateOriginShift(
+    nextOrigin: [number, number],
+    options?: { animate?: boolean; focus?: [number, number] },
+  ) {
+    if (!lastOrigin) {
+      lastOrigin = nextOrigin;
+      if (options?.focus) lastFocusPoint = options.focus;
+      return;
+    }
+    const dx = lastOrigin[0] - nextOrigin[0];
+    const dy = lastOrigin[1] - nextOrigin[1];
+    lastOrigin = nextOrigin;
+    if (options?.focus) {
+      lastFocusPoint = options.focus;
+    } else if (lastFocusPoint && (dx !== 0 || dy !== 0)) {
+      lastFocusPoint = [lastFocusPoint[0] - dx, lastFocusPoint[1] - dy];
+    }
+    if (dx === 0 && dy === 0) return;
+    panX += dx * zoom;
+    panY += dy * zoom;
+    applyTransform({ animate: options?.animate });
+  }
+
+  /** Recenters on the last root focus point if known. */
+  function recenter(options?: { animate?: boolean }) {
+    const target = lastFocusPoint ?? lastOrigin;
+    if (!target) return;
+    fitToViewport({ animate: options?.animate, origin: lastOrigin, focus: target });
   }
 
   /** Shows or hides the top-left partial-dataset banner for bounded remote data sources (with dismiss button). */
@@ -536,6 +591,8 @@ export function createViewport(): ChartViewport {
       hasUserZoomed = false;
     },
     fitToViewport,
+    compensateOriginShift,
+    recenter,
     setPartialNotice,
     renderEmpty,
     clearEmpty,
