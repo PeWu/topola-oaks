@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { exportChart, renderSvgToCanvas, serializeStandaloneSvg } from './export.js';
+import * as i18n from './i18n.js';
+
+describe('export helpers', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('strips expanders and removes xlink:href when inlining blob: images', async () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.transform = 'translate(10px, 20px) scale(1.5)';
+
+    const expander = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    expander.setAttribute('class', 'expander');
+    svg.appendChild(expander);
+
+    const img = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', 'blob:portrait-1');
+    svg.appendChild(img);
+
+    const pngBytes = new Uint8Array([137, 80, 78, 71]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        blob: async () => new Blob([pngBytes], { type: 'image/png' }),
+      })),
+    );
+
+    const serialized = await serializeStandaloneSvg(svg, [600, 400]);
+
+    expect(serialized).not.toContain('class="expander"');
+    expect(serialized).toContain('viewBox="0 0 600 400"');
+    expect(serialized).toContain('href="data:image/png;base64,');
+    expect(serialized).not.toContain('xlink:href="blob:portrait-1"');
+    expect(serialized).not.toContain('blob:portrait-1');
+  });
+
+  it('clamps canvas dimensions uniformly at 4096px preserving aspect ratio', async () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+
+    const fillRect = vi.fn();
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillStyle: '',
+      fillRect,
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:svg-export'),
+      revokeObjectURL: vi.fn(),
+    });
+
+    class MockImage {
+      onload: (() => void) | null = null;
+      onerror: ((err: unknown) => void) | null = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal('Image', MockImage);
+
+    // Wide chart: 4000 x 1000 at scale 2 -> effectiveScale = min(2, 4096/4000, 4096/1000) = 1.024
+    // Expected: 4096 x 1024 (aspect ratio 4:1 preserved, NOT 4096 x 2000)
+    const wideCanvas = await renderSvgToCanvas(svg, [4000, 1000], 2);
+    expect(wideCanvas.width).toBe(4096);
+    expect(wideCanvas.height).toBe(1024);
+
+    // Tall chart: 1000 x 4000 at scale 2 -> 1024 x 4096
+    const tallCanvas = await renderSvgToCanvas(svg, [1000, 4000], 2);
+    expect(tallCanvas.width).toBe(1024);
+    expect(tallCanvas.height).toBe(4096);
+
+    // Normal chart: 800 x 600 at scale 2 -> 1600 x 1200
+    const normalCanvas = await renderSvgToCanvas(svg, [800, 600], 2);
+    expect(normalCanvas.width).toBe(1600);
+    expect(normalCanvas.height).toBe(1200);
+  });
+
+  it('escapes HTML in print-html title and wraps standalone SVG', async () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const result = await exportChart('print-html', svg, [500, 300], 'pl-PL');
+    expect(result.mimeType).toBe('text/html');
+    expect(result.filename).toBe('topola-tree.html');
+    expect(typeof result.data).toBe('string');
+    const html = result.data as string;
+    expect(html).toContain('<html lang="pl">');
+    expect(html).toContain('<title>Drzewo rodzinne Topola</title>');
+    expect(html).toContain('viewBox="0 0 500 300"');
+
+    vi.spyOn(i18n, 'tr').mockReturnValue({
+      ...i18n.I18N.en,
+      printTitle: 'Tree <script>&"test"</script>',
+    } as unknown as i18n.Strings);
+    const escapedResult = await exportChart('print-html', svg, [500, 300], 'en');
+    expect(escapedResult.data).toContain(
+      '<title>Tree &lt;script&gt;&amp;&quot;test&quot;&lt;/script&gt;</title>',
+    );
+    expect(escapedResult.data).not.toContain('<script>');
+  });
+
+  it('exports standalone SVG directly for svg format', async () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const result = await exportChart('svg', svg, [320, 240], 'en');
+    expect(result.mimeType).toBe('image/svg+xml');
+    expect(result.filename).toBe('topola-tree.svg');
+    expect(result.data).toContain('viewBox="0 0 320 240"');
+  });
+});

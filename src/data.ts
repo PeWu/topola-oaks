@@ -7,16 +7,20 @@ import type {
   OaksPluginContext,
   SettingsValues,
   SimpleData,
+  SimpleEvent,
   SimpleFamily,
   SimpleIndividual,
 } from '@oaksjs/plugin';
+import { createMediaCache, type MediaCache } from '@oaksjs/plugin/helpers';
 import { createModelGraph, type ModelGraph } from 'topola/model';
+import { tr } from './i18n.js';
 import { simpleDataToTopolaModel } from './topola-adapter.js';
 
 export interface QueryParams {
   rootPersonId: string | null;
   selectedPersonId: string | null;
   settings: SettingsValues;
+  locale?: string;
 }
 
 export interface DataStore {
@@ -24,19 +28,27 @@ export interface DataStore {
   getGraph(): ModelGraph | null;
   isComplete(): boolean;
   hasPerson(id: string | null): boolean;
+  getPerson(id: string | null): SimpleIndividual | undefined;
   /**
-   * Loads or expands genealogy data from the OAKS shell, preloads nearby portraits,
-   * and rebuilds the cached Topola `ModelGraph` when data or portraits changed.
+   * Loads or expands genealogy data from the OAKS shell
+   * and rebuilds the cached Topola `ModelGraph` when data changed.
    */
   fetchData(
     ctx: OaksPluginContext<'simple'>,
     params: QueryParams,
+    signal?: AbortSignal,
   ): Promise<{ graphChanged: boolean; resolvedRootId: string | null }>;
   /**
    * Lazily fetches portrait thumbnails for the currently visible neighborhood.
    * Rebuilds the cached `ModelGraph` and returns `true` if any new portrait loaded.
    */
-  loadNeighborhoodMedia(ctx: OaksPluginContext<'simple'>, params: QueryParams): Promise<boolean>;
+  loadNeighborhoodMedia(
+    ctx: OaksPluginContext<'simple'>,
+    params: QueryParams,
+    signal?: AbortSignal,
+  ): Promise<boolean>;
+  /** Revokes cached portrait `blob:` URLs and releases media cache state. */
+  destroy(): void;
 }
 
 /**
@@ -145,25 +157,75 @@ function mergeUnique(a: readonly string[], b: readonly string[]): string[] {
   return out;
 }
 
+function eventsEqual(a: SimpleEvent | undefined, b: SimpleEvent | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.place === b.place &&
+    a.description === b.description &&
+    a.type === b.type &&
+    a.date?.year === b.date?.year &&
+    a.date?.month === b.date?.month &&
+    a.date?.day === b.date?.day &&
+    a.date?.qualifier === b.date?.qualifier &&
+    a.date?.raw === b.date?.raw &&
+    a.date?.end?.year === b.date?.end?.year &&
+    a.date?.end?.month === b.date?.end?.month &&
+    a.date?.end?.day === b.date?.end?.day
+  );
+}
+
 /**
  * Merges two `SimpleIndividual` records for the same person across separate lazy queries
- * (e.g. `getAncestors` + `getDescendants`) without discarding previously loaded family links.
+ * (e.g. `getAncestors` + `getDescendants`) without discarding previously loaded links or details.
  */
 function mergeIndividual(
   prev: SimpleIndividual | undefined,
   next: SimpleIndividual,
 ): SimpleIndividual {
   if (!prev) return next;
+  const full = next.name.full?.trim() ? next.name.full : prev.name.full;
+  const given = next.name.given?.trim() ? next.name.given : prev.name.given;
+  const surname = next.name.surname?.trim() ? next.name.surname : prev.name.surname;
+  const primaryMediaId = next.primaryMediaId ?? prev.primaryMediaId;
+  const birth = next.birth ?? prev.birth;
+  const death = next.death ?? prev.death;
   return {
     ...prev,
     ...next,
+    name: {
+      full,
+      ...(given ? { given } : {}),
+      ...(surname ? { surname } : {}),
+    },
+    sex: next.sex !== 'U' ? next.sex : prev.sex,
+    ...(birth ? { birth } : {}),
+    ...(death ? { death } : {}),
     famc: mergeUnique(prev.famc, next.famc),
     fams: mergeUnique(prev.fams, next.fams),
     mediaIds: mergeUnique(prev.mediaIds, next.mediaIds),
-    ...((next.primaryMediaId ?? prev.primaryMediaId)
-      ? { primaryMediaId: next.primaryMediaId ?? prev.primaryMediaId }
-      : {}),
+    ...(primaryMediaId ? { primaryMediaId } : {}),
   };
+}
+
+/** Returns `true` when merging `next` into `prev` added links or enriched person metadata. */
+function hasIndividualChanged(
+  prev: SimpleIndividual | undefined,
+  merged: SimpleIndividual,
+): boolean {
+  if (!prev) return true;
+  return (
+    merged.famc.length !== prev.famc.length ||
+    merged.fams.length !== prev.fams.length ||
+    merged.mediaIds.length !== prev.mediaIds.length ||
+    merged.name.full !== prev.name.full ||
+    merged.name.given !== prev.name.given ||
+    merged.name.surname !== prev.name.surname ||
+    merged.sex !== prev.sex ||
+    merged.primaryMediaId !== prev.primaryMediaId ||
+    !eventsEqual(prev.birth, merged.birth) ||
+    !eventsEqual(prev.death, merged.death)
+  );
 }
 
 /**
@@ -191,14 +253,24 @@ export function createDataStore(): DataStore {
   let datasetComplete = true;
   /** Maps OAKS `mediaId` -> resolved object URL (`blob:` or `data:`) for portrait avatars. */
   const mediaUrls = new Map<string, string>();
-  /** Tracks already-requested media IDs so missing portraits are not retried on every re-root. */
-  const attemptedMediaIds = new Set<string>();
+  /** Shared media cache that deduplicates in-flight fetches and revokes `blob:` URLs on `destroy()`. */
+  let mediaCache: MediaCache | null = null;
+
+  function ensureMediaCache(ctx: OaksPluginContext<'simple'>): MediaCache {
+    if (!mediaCache) {
+      mediaCache = createMediaCache(ctx, { maxWidth: 160, maxHeight: 160 });
+    }
+    return mediaCache;
+  }
 
   /** Fetches up to 60 uncached portrait thumbnails (max 160x160) for visible individuals via the OAKS media proxy. */
   async function fetchMissingMedia(
     ctx: OaksPluginContext<'simple'>,
     { rootPersonId, selectedPersonId, settings }: QueryParams,
+    signal?: AbortSignal,
   ): Promise<boolean> {
+    if (signal?.aborted) return false;
+    const cache = ensureMediaCache(ctx);
     const ancGens = Number(settings.ancestorGenerations ?? 4);
     const descGens = Number(settings.descendantGenerations ?? 4);
     const visible = collectVisibleIndividuals(
@@ -213,7 +285,7 @@ export function createDataStore(): DataStore {
     const seen = new Set<string>();
     for (const ind of visible) {
       const mid = ind.primaryMediaId;
-      if (!mid || mediaUrls.has(mid) || attemptedMediaIds.has(mid) || seen.has(mid)) continue;
+      if (!mid || mediaUrls.has(mid) || cache.peek(mid) === null || seen.has(mid)) continue;
       seen.add(mid);
       pendingMediaIds.push(mid);
       if (pendingMediaIds.length >= 60) break;
@@ -224,13 +296,11 @@ export function createDataStore(): DataStore {
     let loadedAnyMedia = false;
     await Promise.all(
       pendingMediaIds.map(async (mid) => {
-        attemptedMediaIds.add(mid);
-        try {
-          const url = await ctx.getMediaObjectUrl(mid, { maxWidth: 160, maxHeight: 160 });
+        if (signal?.aborted) return;
+        const url = await cache.get(mid, { signal });
+        if (url && !signal?.aborted && mediaUrls.get(mid) !== url) {
           mediaUrls.set(mid, url);
           loadedAnyMedia = true;
-        } catch {
-          // ignore missing photo
         }
       }),
     );
@@ -241,10 +311,14 @@ export function createDataStore(): DataStore {
   async function loadNeighborhoodMedia(
     ctx: OaksPluginContext<'simple'>,
     params: QueryParams,
+    signal?: AbortSignal,
   ): Promise<boolean> {
-    const loadedAnyMedia = await fetchMissingMedia(ctx, params);
-    if (loadedAnyMedia) {
-      currentGraph = createModelGraph(simpleDataToTopolaModel(currentData, mediaUrls));
+    const loadedAnyMedia = await fetchMissingMedia(ctx, params, signal);
+    if (loadedAnyMedia && !signal?.aborted) {
+      const unnamedLabel = tr(params.locale ?? 'en').unnamed;
+      currentGraph = createModelGraph(
+        simpleDataToTopolaModel(currentData, mediaUrls, unnamedLabel),
+      );
     }
     return loadedAnyMedia;
   }
@@ -252,11 +326,13 @@ export function createDataStore(): DataStore {
   /** Loads full eager data once or merges bounded lazy ancestor/descendant queries, then refreshes `currentGraph`. */
   async function fetchData(
     ctx: OaksPluginContext<'simple'>,
-    { rootPersonId, selectedPersonId, settings }: QueryParams,
+    { rootPersonId, settings, locale }: QueryParams,
+    signal?: AbortSignal,
   ): Promise<{ graphChanged: boolean; resolvedRootId: string | null }> {
     const chartType = String(settings.chartType ?? 'hourglass');
     const ancGens = Number(settings.ancestorGenerations ?? 4);
     const descGens = Number(settings.descendantGenerations ?? 4);
+    const queryOpts = signal ? { signal } : undefined;
 
     let dataChanged = false;
     // On eager sources (GEDCOM / GEDZIP / URL), fetch the full dataset once so clicking any
@@ -264,7 +340,7 @@ export function createDataStore(): DataStore {
     if (ctx.init.sourceInfo.isEager && loadedFullEagerDataset && currentGraph) {
       dataChanged = false;
     } else if (ctx.init.sourceInfo.isEager || chartType === 'relatives' || !rootPersonId) {
-      const all = await ctx.getAll();
+      const all = await ctx.getAll(queryOpts);
       currentData = all.data;
       datasetComplete = all.complete;
       if (ctx.init.sourceInfo.isEager) {
@@ -274,10 +350,12 @@ export function createDataStore(): DataStore {
     } else {
       const queries: Promise<{ data: SimpleData; complete: boolean }>[] = [];
       if (chartType === 'hourglass' || chartType === 'ancestors') {
-        queries.push(ctx.getAncestors({ personId: rootPersonId, generations: ancGens }));
+        queries.push(ctx.getAncestors({ personId: rootPersonId, generations: ancGens }, queryOpts));
       }
       if (chartType === 'hourglass' || chartType === 'descendants') {
-        queries.push(ctx.getDescendants({ personId: rootPersonId, generations: descGens }));
+        queries.push(
+          ctx.getDescendants({ personId: rootPersonId, generations: descGens }, queryOpts),
+        );
       }
       const results = await Promise.all(queries);
       // Merge into existing cumulative data so previous nodes can glide smoothly into their new places
@@ -290,12 +368,7 @@ export function createDataStore(): DataStore {
         for (const ind of r.data.individuals) {
           const prev = indMap.get(ind.id);
           const merged = mergeIndividual(prev, ind);
-          if (
-            !prev ||
-            merged.famc.length !== prev.famc.length ||
-            merged.fams.length !== prev.fams.length ||
-            merged.mediaIds.length !== prev.mediaIds.length
-          ) {
+          if (hasIndividualChanged(prev, merged)) {
             mergedChanges = true;
           }
           indMap.set(ind.id, merged);
@@ -307,7 +380,9 @@ export function createDataStore(): DataStore {
             !prev ||
             merged.children.length !== prev.children.length ||
             merged.husb !== prev.husb ||
-            merged.wife !== prev.wife
+            merged.wife !== prev.wife ||
+            !eventsEqual(prev.marriage, merged.marriage) ||
+            !eventsEqual(prev.divorce, merged.divorce)
           ) {
             mergedChanges = true;
           }
@@ -318,17 +393,26 @@ export function createDataStore(): DataStore {
         individuals: Array.from(indMap.values()),
         families: Array.from(famMap.values()),
       };
-      datasetComplete = false;
+      datasetComplete = results.length > 0 && results.every((r) => r.complete);
       dataChanged = mergedChanges || !currentGraph;
     }
 
     const resolvedRootId = rootPersonId ?? currentData.individuals[0]?.id ?? null;
 
     if (dataChanged || !currentGraph) {
-      currentGraph = createModelGraph(simpleDataToTopolaModel(currentData, mediaUrls));
+      const unnamedLabel = tr(locale ?? 'en').unnamed;
+      currentGraph = createModelGraph(
+        simpleDataToTopolaModel(currentData, mediaUrls, unnamedLabel),
+      );
       return { graphChanged: true, resolvedRootId };
     }
     return { graphChanged: false, resolvedRootId };
+  }
+
+  function destroy() {
+    mediaCache?.clear();
+    mediaCache = null;
+    mediaUrls.clear();
   }
 
   return {
@@ -336,7 +420,9 @@ export function createDataStore(): DataStore {
     getGraph: () => currentGraph,
     isComplete: () => datasetComplete,
     hasPerson: (id) => Boolean(id && currentData.individuals.some((i) => i.id === id)),
+    getPerson: (id) => (id ? currentData.individuals.find((i) => i.id === id) : undefined),
     fetchData,
     loadNeighborhoodMedia,
+    destroy,
   };
 }

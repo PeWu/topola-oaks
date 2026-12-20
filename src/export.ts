@@ -3,6 +3,7 @@
  */
 
 import type { ExportFormat, ExportResult } from '@oaksjs/plugin';
+import { escapeHtml } from '@oaksjs/plugin/helpers';
 import { jsPDF } from 'jspdf';
 import { tr } from './i18n.js';
 
@@ -44,6 +45,8 @@ export async function serializeStandaloneSvg(
           reader.readAsDataURL(blob);
         });
         img.setAttribute('href', dataUrl);
+        img.removeAttribute('xlink:href');
+        img.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
       } catch {
         // keep original
       }
@@ -52,7 +55,7 @@ export async function serializeStandaloneSvg(
   return new XMLSerializer().serializeToString(clone);
 }
 
-/** Rasterizes the standalone SVG onto a white-backed canvas (capped at 4096px per side) for PNG/PDF export. */
+/** Rasterizes the standalone SVG onto a white-backed canvas (capped uniformly at 4096px per side) for PNG/PDF export. */
 export async function renderSvgToCanvas(
   svgEl: SVGSVGElement | null,
   chartSize: [number, number],
@@ -62,9 +65,10 @@ export async function renderSvgToCanvas(
   const [w, h] = chartSize;
   const width = Math.max(200, Math.ceil(w));
   const height = Math.max(150, Math.ceil(h));
+  const effectiveScale = Math.min(scale, 4096 / width, 4096 / height);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.min(4096, Math.round(width * scale));
-  canvas.height = Math.min(4096, Math.round(height * scale));
+  canvas.width = Math.max(1, Math.round(width * effectiveScale));
+  canvas.height = Math.max(1, Math.round(height * effectiveScale));
   const g = canvas.getContext('2d')!;
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, canvas.width, canvas.height);
@@ -124,7 +128,7 @@ export async function exportChart(
   // `print-html`: wrap standalone SVG in a minimal printable document
   const svg = await serializeStandaloneSvg(svgEl, chartSize);
   const lang = locale.startsWith('pl') ? 'pl' : 'en';
-  const title = tr(locale).printTitle;
+  const title = escapeHtml(tr(locale).printTitle);
   return {
     mimeType: 'text/html',
     data: `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${title}</title><style>@page{margin:10mm;}body{margin:0;display:flex;justify-content:center;align-items:flex-start;background:#fff;}svg{max-width:100%;height:auto;}</style></head><body>${svg}</body></html>`,

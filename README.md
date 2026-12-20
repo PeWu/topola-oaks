@@ -8,13 +8,13 @@ Interactive genealogy tree chart plugin for [OAKS v1](https://github.com/PeWu/oa
 
 Load this plugin in any OAKS v1 shell using its versioned manifest URL:
 
-- **Latest release (v0.1.6) manifest:** https://pewu.github.io/topola-oaks/v0.1.6/manifest.json
+- **Latest release (v0.1.9) manifest:** https://pewu.github.io/topola-oaks/v0.1.9/manifest.json
 
 ## Features
 
 - **Chart types:** Hourglass, Ancestors, Descendants, and All relatives
 - **Card layouts & orientation:** Detailed or Compact cards, Horizontal or Vertical layout
-- **Interactive navigation:** Click once to select, click again to smoothly re-root the chart on them; collapsible branch expanders persisted via `pluginState`; portrait avatars fetched through the OAKS media proxy
+- **Interactive navigation:** Click to select a person, double-click (or use the selection bar) to smoothly re-root the chart on them; collapsible branch expanders persisted via `pluginState`; portrait avatars fetched through the OAKS media proxy
 - **Exports:** Standalone SVG, PNG, PDF, and print HTML
 - **Zero-egress offline bundle:** Runs inside `<iframe sandbox="allow-scripts">` with zero external network requests
 

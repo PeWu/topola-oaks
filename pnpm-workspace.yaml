@@ -3,5 +3,5 @@ allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
   - topola@4.0.0
-  - '@oaksjs/devtools@0.2.0'
-  - '@oaksjs/plugin@0.1.2'
+  - '@oaksjs/devtools@0.3.0'
+  - '@oaksjs/plugin@0.1.4'

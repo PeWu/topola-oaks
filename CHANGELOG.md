@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.10] - 2026-12-20
+
+- Adopt `@oaksjs/plugin@^0.1.4` shared theme, chrome, media cache, and `createRenderController()` cancellation helpers
+- Dispose Topola chart instances cleanly on destroy/empty state, add `N.N.` unnamed fallback, and fix >4096px PNG/PDF export aspect ratio
+- Fix right-click drag, dark-mode pill hover contrast, narrow-pane pill layout, and add Vitest unit test suite
+
 ## [0.1.9] - 2026-12-20
 
 - Reliably center the clicked person on double-click in large trees

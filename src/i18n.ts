@@ -32,9 +32,10 @@ export const I18N = {
     chartAriaLabel: 'Topola family tree',
     printTitle: 'Topola Family Tree',
     partialNotice:
-      'Showing nearby generations only (online source). Click a person again to load more.',
+      'Showing nearby generations only (online source). Double-click a person to load more.',
     dismissNotice: 'Dismiss',
     empty: 'No people to display.',
+    unnamed: 'N.N.',
   },
   pl: {
     chartSection: 'Układ wykresu',
@@ -66,9 +67,10 @@ export const I18N = {
     chartAriaLabel: 'Drzewo rodzinne Topola',
     printTitle: 'Drzewo rodzinne Topola',
     partialNotice:
-      'Pokazano tylko najbliższe pokolenia (źródło online). Kliknij inną osobę ponownie, aby wczytać kolejne pokolenia.',
+      'Pokazano tylko najbliższe pokolenia (źródło online). Kliknij dwukrotnie inną osobę, aby wczytać kolejne pokolenia.',
     dismissNotice: 'Zamknij',
     empty: 'Brak osób do wyświetlenia.',
+    unnamed: 'N.N.',
   },
 } as const;
 

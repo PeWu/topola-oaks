@@ -98,6 +98,7 @@ function simpleEventToTopola(ev: SimpleEvent | undefined): EventRecord | undefin
 export function simpleDataToTopolaModel(
   data: SimpleData,
   mediaUrls: ReadonlyMap<string, string>,
+  unnamedLabel = 'N.N.',
 ): ModelData {
   const familyById = new Map(data.families.map((f) => [f.id, f]));
   const personIds = new Set(data.individuals.map((i) => i.id));
@@ -119,10 +120,15 @@ export function simpleDataToTopolaModel(
       .filter((u): u is string => Boolean(u))
       .map((url) => ({ url }));
 
+    const given = ind.name.given?.trim() || undefined;
+    const surname = ind.name.surname?.trim() || undefined;
+    const full = ind.name.full?.trim() || undefined;
+    const firstName = given ?? (surname ? undefined : (full ?? unnamedLabel));
+
     const rec: PersonRecord = {
       id: ind.id,
-      firstName: ind.name.given ?? (ind.name.surname ? undefined : ind.name.full),
-      lastName: ind.name.surname,
+      firstName,
+      lastName: surname,
       ...(maiden?.surname ? { maidenName: maiden.surname } : {}),
       ...(famc ? { famc } : {}),
       fams,

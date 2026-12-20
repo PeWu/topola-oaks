@@ -13,6 +13,7 @@ import {
   type OaksPluginContext,
   type SettingsValues,
 } from '@oaksjs/plugin';
+import { createRenderController, isCancelledError, type RenderToken } from '@oaksjs/plugin/helpers';
 import {
   createChart,
   expanderKey,
@@ -20,6 +21,7 @@ import {
   type ChartConfig,
   type ClickInfo,
   type Direction,
+  type ExpanderClickInfo,
   type ExpanderKey,
   type LayoutResult,
   type StyleScheme,
@@ -31,9 +33,10 @@ import {
   generationScheme,
   sexScheme,
 } from 'topola/presets';
+import type { TextBoxTheme } from 'topola/toolkit';
 import { createDataStore } from './data.js';
 import { exportChart } from './export.js';
-import { buildSettingsSchema, DEFAULT_SETTINGS } from './i18n.js';
+import { buildSettingsSchema, DEFAULT_SETTINGS, tr } from './i18n.js';
 import { createViewport } from './viewport.js';
 
 // ---------------------------------------------------------------------------
@@ -42,6 +45,7 @@ import { createViewport } from './viewport.js';
 
 const viewport = createViewport();
 const dataStore = createDataStore();
+const renderController = createRenderController();
 
 let ctxRef: OaksPluginContext<'simple'> | null = null;
 let locale = 'en';
@@ -54,11 +58,9 @@ let collapsed = new Set<ExpanderKey>();
 /** Keeps generation-based color bands stable when re-rooting to a relative in another generation. */
 let baseGeneration = 0;
 
-let chartInstance: Chart<any> | null = null;
+let chartInstance: Chart<TextBoxTheme> | null = null;
 /** Signals `onLayout` whether to recenter/fit the camera after the next Topola layout pass. */
 let shouldResetPositionOnLayout = true;
-/** Monotonic counter incremented on root/settings navigations so stale async fetches/media do not clobber newer views. */
-let navigationSeq = 0;
 /** Maps person IDs to safe CSS class tokens (`oaks-p-<n>`) for O(1) DOM selection highlighting without re-layout. */
 const personClassMap = new Map<string, string>();
 
@@ -69,6 +71,12 @@ function getPersonClass(personId: string): string {
     personClassMap.set(personId, cls);
   }
   return cls;
+}
+
+/** Disposes any active Topola chart instance so detached SVG nodes are never reused. */
+function disposeChart() {
+  chartInstance?.dispose();
+  chartInstance = null;
 }
 
 /** Updates `.oaks-selected` directly on rendered person regions without triggering a full Topola re-layout. */
@@ -116,13 +124,15 @@ function getFocusPoint(layout: LayoutResult, personId: string | null): [number, 
 
 /** Updates the floating toolbar and bottom-left selection pill. */
 function syncToolbar() {
-  const showResetRoot = Boolean(
-    selectedPersonId && selectedPersonId !== rootPersonId && dataStore.hasPerson(selectedPersonId),
-  );
-  const selectedIndi = selectedPersonId
-    ? dataStore.getData().individuals.find((p) => p.id === selectedPersonId)
-    : undefined;
-  const selectedName = selectedIndi?.name.full?.trim() || selectedPersonId || null;
+  const showResetRoot = Boolean(selectedPersonId && selectedPersonId !== rootPersonId);
+  const selectedIndi = dataStore.getPerson(selectedPersonId);
+  const selectedName = selectedIndi
+    ? selectedIndi.name.full?.trim() ||
+      [selectedIndi.name.given?.trim(), selectedIndi.name.surname?.trim()]
+        .filter(Boolean)
+        .join(' ') ||
+      tr(locale).unnamed
+    : selectedPersonId;
   viewport.renderChrome({
     locale,
     selectedName,
@@ -133,8 +143,24 @@ function syncToolbar() {
   });
 }
 
+/** Fetches missing portraits in the background and refreshes cards in place without blocking initial render. */
+function scheduleBackgroundMedia(ctx: OaksPluginContext<'simple'>, token: RenderToken) {
+  void dataStore
+    .loadNeighborhoodMedia(ctx, { rootPersonId, selectedPersonId, settings, locale }, token.signal)
+    .then((graphRebuilt) => {
+      if (graphRebuilt && token.isCurrent()) {
+        drawChart({ animate: false, rebuildConfig: true, resetPosition: false });
+      }
+    })
+    .catch((err) => {
+      if (!isCancelledError(err)) {
+        // Non-fatal background portrait fetch error; ignore so chart remains usable
+      }
+    });
+}
+
 /** Builds a Topola `ChartConfig` from the active settings, color scheme, and interaction callbacks. */
-function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
+function buildChartConfig(graph: ModelGraph): ChartConfig<TextBoxTheme> {
   const chartType = String(settings.chartType ?? 'hourglass');
   const look = String(settings.look ?? 'detailed');
   const direction = String(settings.direction ?? 'down') as Direction;
@@ -175,30 +201,37 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
       // Double-click (or keyboard Enter) smoothly glides/re-roots on the clicked person
       rootPersonId = info.id;
       baseGeneration = info.generation;
-      const seq = ++navigationSeq;
       ctxRef?.setRootPerson(info.id);
       if (ctxRef?.init.sourceInfo.isEager && chartInstance) {
+        const token = renderController.begin();
         shouldResetPositionOnLayout = true;
         chartInstance.update(
           { startIndi: rootPersonId, baseGeneration, collapsed },
           { animate: true },
         );
         // Fetch portraits for the newly revealed neighborhood in the background, then refresh cards in place
-        const activeCtx = ctxRef;
-        void dataStore
-          .loadNeighborhoodMedia(activeCtx, { rootPersonId, selectedPersonId, settings })
-          .then((graphRebuilt) => {
-            if (graphRebuilt && seq === navigationSeq) {
-              drawChart({ animate: false, rebuildConfig: true, resetPosition: false });
-            }
-          });
+        scheduleBackgroundMedia(ctxRef, token);
       } else if (ctxRef) {
-        void dataStore
-          .fetchData(ctxRef, { rootPersonId, selectedPersonId, settings })
-          .then(({ graphChanged, resolvedRootId }) => {
-            if (seq !== navigationSeq) return;
+        const activeCtx = ctxRef;
+        void renderController
+          .run(async (token) => {
+            const { graphChanged, resolvedRootId } = await dataStore.fetchData(
+              activeCtx,
+              { rootPersonId, selectedPersonId, settings, locale },
+              token.signal,
+            );
+            if (!token.isCurrent()) return;
             rootPersonId = resolvedRootId;
             drawChart({ animate: true, rebuildConfig: graphChanged, resetPosition: true });
+            scheduleBackgroundMedia(activeCtx, token);
+          })
+          .catch((err) => {
+            if (!isCancelledError(err)) {
+              activeCtx.reportFatalError(
+                err instanceof Error ? err.message : String(err),
+                err instanceof Error ? err.stack : undefined,
+              );
+            }
           });
       }
     } else if (prevSelected === info.id && info.id === rootPersonId && info.event.detail >= 2) {
@@ -211,7 +244,7 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
   };
 
   /** Toggles a branch expander's collapsed state and persists it to the host shell's `pluginState`. */
-  const onExpanderClick = ({ nodeId, slot }: { nodeId: string; slot: any }) => {
+  const onExpanderClick = ({ nodeId, slot }: ExpanderClickInfo) => {
     const key = expanderKey(nodeId, slot);
     if (collapsed.has(key)) collapsed.delete(key);
     else collapsed.add(key);
@@ -268,10 +301,9 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
     ...(chartType === 'descendants'
       ? { maxAncestorGenerations: 0, maxDescendantGenerations: descGens }
       : {}),
-    ...(chartType === 'hourglass'
+    ...(chartType === 'hourglass' || chartType === 'relatives'
       ? { maxAncestorGenerations: ancGens, maxDescendantGenerations: descGens }
       : {}),
-    ...(chartType === 'relatives' ? { maxAncestorGenerations: ancGens } : {}),
     onPersonClick,
     onExpanderClick,
     onLayout,
@@ -289,7 +321,13 @@ function drawChart(options: { animate: boolean; rebuildConfig: boolean; resetPos
   viewport.setPartialNotice(showRelativesPartialNotice, locale);
 
   const graph = dataStore.getGraph();
-  if (!rootPersonId || dataStore.getData().individuals.length === 0 || !graph) {
+  if (
+    !rootPersonId ||
+    dataStore.getData().individuals.length === 0 ||
+    !dataStore.hasPerson(rootPersonId) ||
+    !graph
+  ) {
+    disposeChart();
     viewport.renderEmpty(locale);
     syncToolbar();
     return;
@@ -320,17 +358,6 @@ function drawChart(options: { animate: boolean; rebuildConfig: boolean; resetPos
   syncToolbar();
 }
 
-/** Fetches missing portraits in the background and refreshes cards in place without blocking initial render. */
-function scheduleBackgroundMedia(ctx: OaksPluginContext<'simple'>, seq: number) {
-  void dataStore
-    .loadNeighborhoodMedia(ctx, { rootPersonId, selectedPersonId, settings })
-    .then((graphRebuilt) => {
-      if (graphRebuilt && seq === navigationSeq) {
-        drawChart({ animate: false, rebuildConfig: true, resetPosition: false });
-      }
-    });
-}
-
 // ---------------------------------------------------------------------------
 // OAKS v1 Plugin Lifecycle Registration
 // ---------------------------------------------------------------------------
@@ -344,30 +371,26 @@ createPlugin<'simple'>({
     selectedPersonId = init.selectedPersonId;
     settings = { ...settings, ...init.settings };
     // Restore previously collapsed branch expanders from host-persisted plugin state
-    if (
-      init.pluginState &&
-      Array.isArray((init.pluginState as { collapsed?: unknown }).collapsed)
-    ) {
-      collapsed = new Set((init.pluginState as { collapsed: ExpanderKey[] }).collapsed);
+    const savedCollapsed = (init.pluginState as { collapsed?: unknown } | undefined)?.collapsed;
+    if (Array.isArray(savedCollapsed)) {
+      collapsed = new Set(
+        savedCollapsed.filter((item): item is ExpanderKey => typeof item === 'string'),
+      );
     }
     viewport.setTheme(init.theme);
     viewport.ensureMounted();
-    const seq = ++navigationSeq;
-    const { resolvedRootId } = await dataStore.fetchData(ctx, {
-      rootPersonId,
-      selectedPersonId,
-      settings,
+    await renderController.run(async (token) => {
+      const { resolvedRootId } = await dataStore.fetchData(
+        ctx,
+        { rootPersonId, selectedPersonId, settings, locale },
+        token.signal,
+      );
+      if (!token.isCurrent()) return;
+      rootPersonId = resolvedRootId;
+      // Initial paint jumps cleanly into view; subsequent clicks & navigation glide with animations
+      drawChart({ animate: false, rebuildConfig: true, resetPosition: true });
+      scheduleBackgroundMedia(ctx, token);
     });
-    if (seq !== navigationSeq) {
-      return {
-        settingsSchema: buildSettingsSchema(locale),
-        supportedExports: ['svg', 'png', 'pdf', 'print-html'] satisfies ExportFormat[],
-      };
-    }
-    rootPersonId = resolvedRootId;
-    // Initial paint jumps cleanly into view; subsequent clicks & navigation glide with animations
-    drawChart({ animate: false, rebuildConfig: true, resetPosition: true });
-    scheduleBackgroundMedia(ctx, seq);
     return {
       settingsSchema: buildSettingsSchema(locale),
       supportedExports: ['svg', 'png', 'pdf', 'print-html'] satisfies ExportFormat[],
@@ -380,16 +403,17 @@ createPlugin<'simple'>({
       return;
     }
     rootPersonId = personId;
-    const seq = ++navigationSeq;
-    const { graphChanged, resolvedRootId } = await dataStore.fetchData(ctx, {
-      rootPersonId,
-      selectedPersonId,
-      settings,
+    await renderController.run(async (token) => {
+      const { graphChanged, resolvedRootId } = await dataStore.fetchData(
+        ctx,
+        { rootPersonId, selectedPersonId, settings, locale },
+        token.signal,
+      );
+      if (!token.isCurrent()) return;
+      rootPersonId = resolvedRootId;
+      drawChart({ animate: true, rebuildConfig: graphChanged, resetPosition: true });
+      scheduleBackgroundMedia(ctx, token);
     });
-    if (seq !== navigationSeq) return;
-    rootPersonId = resolvedRootId;
-    drawChart({ animate: true, rebuildConfig: graphChanged, resetPosition: true });
-    scheduleBackgroundMedia(ctx, seq);
   },
   /** Syncs local selection state, card highlight, and the selection pill when the host shell selects a person. */
   onSelectedPersonChange(personId) {
@@ -407,16 +431,17 @@ createPlugin<'simple'>({
   /** Applies updated chart settings, fetches any newly required generations, and re-renders. */
   async onSettingsChange(nextSettings, ctx) {
     settings = { ...settings, ...nextSettings };
-    const seq = ++navigationSeq;
-    const { resolvedRootId } = await dataStore.fetchData(ctx, {
-      rootPersonId,
-      selectedPersonId,
-      settings,
+    await renderController.run(async (token) => {
+      const { resolvedRootId } = await dataStore.fetchData(
+        ctx,
+        { rootPersonId, selectedPersonId, settings, locale },
+        token.signal,
+      );
+      if (!token.isCurrent()) return;
+      rootPersonId = resolvedRootId;
+      drawChart({ animate: true, rebuildConfig: true, resetPosition: true });
+      scheduleBackgroundMedia(ctx, token);
     });
-    if (seq !== navigationSeq) return;
-    rootPersonId = resolvedRootId;
-    drawChart({ animate: true, rebuildConfig: true, resetPosition: true });
-    scheduleBackgroundMedia(ctx, seq);
   },
   /** Updates the active locale, pushes a localized settings schema to the shell, and redraws labels. */
   onLocaleChange(nextLocale, ctx) {
@@ -429,6 +454,9 @@ createPlugin<'simple'>({
     return exportChart(format, viewport.getSvg(), viewport.getChartSize(), locale);
   },
   onDestroy() {
+    renderController.cancel();
+    disposeChart();
+    dataStore.destroy();
     viewport.destroy();
   },
 });

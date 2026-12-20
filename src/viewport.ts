@@ -5,6 +5,18 @@
  */
 
 import type { ThemeMode } from '@oaksjs/plugin';
+import {
+  applyOaksTheme,
+  createCanvasToolbar,
+  createEmptyState,
+  createNoticeBanner,
+  createSelectionPill,
+  injectStyle,
+  type CanvasToolbarHandle,
+  type EmptyStateHandle,
+  type NoticeBannerHandle,
+  type SelectionPillHandle,
+} from '@oaksjs/plugin/helpers';
 import { ANIMATION_FADE_MS, ANIMATION_MOVE_MS } from 'topola/core';
 import { tr } from './i18n.js';
 
@@ -60,44 +72,9 @@ export interface ChartViewport {
   destroy(): void;
 }
 
-const VIEWPORT_CSS = `:root {
-  color-scheme: light;
-  --oaks-bg: #ffffff;
-  --oaks-canvas: #f8fafc;
-  --oaks-surface: rgba(255, 255, 255, 0.94);
-  --oaks-surface-hover: #f1f5f9;
-  --oaks-text: #0f172a;
-  --oaks-text-muted: #64748b;
-  --oaks-border: #e2e8f0;
-  --oaks-border-strong: #cbd5e1;
-  --oaks-accent: #2563eb;
-  --oaks-accent-soft: rgba(37, 99, 235, 0.14);
-  --oaks-accent-text: #1d4ed8;
-  --oaks-shadow: 0 2px 12px rgba(15, 23, 42, 0.1);
-  --oaks-info-bg: #eff6ff;
-  --oaks-info-border: #bfdbfe;
-  --oaks-info-text: #1e40af;
-  --oaks-radius: 8px;
-}
-[data-theme="dark"] {
-  color-scheme: dark;
-  --oaks-bg: #0f172a;
-  --oaks-canvas: #0f172a;
-  --oaks-surface: rgba(30, 41, 59, 0.94);
-  --oaks-surface-hover: #334155;
-  --oaks-text: #f1f5f9;
-  --oaks-text-muted: #94a3b8;
-  --oaks-border: #334155;
-  --oaks-border-strong: #475569;
-  --oaks-accent: #60a5fa;
-  --oaks-accent-soft: rgba(96, 165, 250, 0.2);
-  --oaks-accent-text: #93c5fd;
-  --oaks-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
-  --oaks-info-bg: #172554;
-  --oaks-info-border: #1d4ed8;
-  --oaks-info-text: #bfdbfe;
-}
-#app {
+const DRAG_THRESHOLD_PX = 3;
+
+const VIEWPORT_CSS = `#app {
   position: relative;
   width: 100%;
   height: 100%;
@@ -129,132 +106,15 @@ const VIEWPORT_CSS = `:root {
   stroke: var(--oaks-accent) !important;
   stroke-width: 3px !important;
 }
-.oaks-empty {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--oaks-text-muted);
-  pointer-events: none;
+[data-theme="dark"] .oaks-pill-btn:hover {
+  color: #0f172a;
 }
-.oaks-empty[hidden],
-.oaks-notice[hidden],
-.oaks-selection-pill[hidden] {
-  display: none !important;
-}
-.oaks-notice {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: min(520px, calc(100% - 28px));
-  padding: 6px 10px 6px 12px;
-  border-radius: var(--oaks-radius);
-  background: var(--oaks-info-bg);
-  border: 1px solid var(--oaks-info-border);
-  color: var(--oaks-info-text);
-  font-size: 12px;
-  line-height: 1.35;
-  box-shadow: var(--oaks-shadow);
-}
-.oaks-notice-close {
-  border: none;
-  background: transparent;
-  color: inherit;
-  font-size: 16px;
-  line-height: 1;
-  padding: 2px 4px;
-  border-radius: 4px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.oaks-notice-close:hover {
-  background: rgba(128, 128, 128, 0.18);
-}
-.oaks-selection-pill {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: min(380px, calc(100% - 150px));
-  padding: 6px 10px;
-  border-radius: var(--oaks-radius);
-  background: var(--oaks-surface);
-  border: 1px solid var(--oaks-border-strong);
-  box-shadow: var(--oaks-shadow);
-  color: var(--oaks-text);
-  font-size: 12.5px;
-}
-.oaks-pill-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.oaks-pill-btn {
-  flex: 0 0 auto;
-  padding: 4px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--oaks-accent);
-  background: var(--oaks-accent-soft);
-  color: var(--oaks-accent-text);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.oaks-pill-btn:hover {
-  background: var(--oaks-accent);
-  color: #ffffff;
-}
-.oaks-toolbar {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: var(--oaks-radius);
-  background: var(--oaks-surface);
-  border: 1px solid var(--oaks-border-strong);
-  box-shadow: var(--oaks-shadow);
-}
-.oaks-toolbar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 8px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--oaks-text);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.oaks-toolbar-btn:hover {
-  background: var(--oaks-surface-hover);
-}
-.oaks-toolbar-btn:focus-visible,
-.oaks-pill-btn:focus-visible,
-.oaks-notice-close:focus-visible {
-  outline: 2px solid var(--oaks-accent);
-  outline-offset: 1px;
+@media (max-width: 420px) {
+  .oaks-selection-pill {
+    bottom: 60px;
+    max-width: calc(100% - 28px);
+    overflow: hidden;
+  }
 }
 `;
 
@@ -262,15 +122,12 @@ const VIEWPORT_CSS = `:root {
 export function createViewport(): ChartViewport {
   let svgEl: SVGSVGElement | null = null;
   let viewportEl: HTMLDivElement | null = null;
-  let toolbarEl: HTMLDivElement | null = null;
-  let pillEl: HTMLDivElement | null = null;
-  let noticeEl: HTMLDivElement | null = null;
-  let emptyEl: HTMLDivElement | null = null;
-  let outBtn: HTMLButtonElement | null = null;
-  let fitBtn: HTMLButtonElement | null = null;
-  let inBtn: HTMLButtonElement | null = null;
+  let toolbar: CanvasToolbarHandle | null = null;
+  let pill: SelectionPillHandle | null = null;
+  let notice: NoticeBannerHandle | null = null;
+  let emptyState: EmptyStateHandle | null = null;
   let resizeObserver: ResizeObserver | null = null;
-  let noticeDismissed = false;
+  let currentTheme: ThemeMode = 'light';
 
   let zoom = 1;
   let panX = 24;
@@ -282,20 +139,31 @@ export function createViewport(): ChartViewport {
   let lastFocusPoint: [number, number] | undefined;
 
   let dragging = false;
+  let hasDraggedPastThreshold = false;
+  let downClientX = 0;
+  let downClientY = 0;
   let startX = 0;
   let startY = 0;
 
   const onPointerMove = (e: PointerEvent) => {
     if (!dragging) return;
-    hasUserZoomed = true;
+    if (!hasDraggedPastThreshold) {
+      if (Math.hypot(e.clientX - downClientX, e.clientY - downClientY) < DRAG_THRESHOLD_PX) {
+        return;
+      }
+      hasDraggedPastThreshold = true;
+      hasUserZoomed = true;
+      viewportEl?.classList.add('is-dragging');
+    }
     panX = e.clientX - startX;
     panY = e.clientY - startY;
     applyTransform();
   };
 
-  const onPointerUp = () => {
+  const endDrag = () => {
     if (!dragging) return;
     dragging = false;
+    hasDraggedPastThreshold = false;
     viewportEl?.classList.remove('is-dragging');
   };
 
@@ -328,9 +196,8 @@ export function createViewport(): ChartViewport {
   }
 
   function setTheme(theme: ThemeMode) {
-    const mode: ThemeMode = theme === 'dark' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = mode;
-    document.documentElement.style.colorScheme = mode;
+    currentTheme = theme === 'dark' ? 'dark' : 'light';
+    applyOaksTheme(currentTheme);
   }
 
   /** Lazily mounts the viewport DOM shell, SVG container, and pan/zoom pointer/wheel listeners into `#app`. */
@@ -338,53 +205,29 @@ export function createViewport(): ChartViewport {
     const app = document.getElementById('app');
     if (!app || viewportEl) return;
 
-    if (!document.getElementById('topola-oaks-styles')) {
-      const style = document.createElement('style');
-      style.id = 'topola-oaks-styles';
-      style.textContent = VIEWPORT_CSS;
-      document.head.appendChild(style);
-    }
+    // Ensure standard OAKS theme CSS is injected first so plugin overrides take precedence
+    applyOaksTheme(currentTheme);
+    injectStyle(VIEWPORT_CSS, 'topola-oaks-styles');
 
     app.replaceChildren();
 
-    noticeEl = document.createElement('div');
-    noticeEl.className = 'oaks-notice';
-    noticeEl.setAttribute('role', 'status');
-    noticeEl.hidden = true;
-
-    emptyEl = document.createElement('div');
-    emptyEl.className = 'oaks-empty';
-    emptyEl.hidden = true;
-
-    pillEl = document.createElement('div');
-    pillEl.className = 'oaks-selection-pill';
-    pillEl.hidden = true;
-
-    toolbarEl = document.createElement('div');
-    toolbarEl.className = 'oaks-toolbar';
-
-    outBtn = document.createElement('button');
-    outBtn.type = 'button';
-    outBtn.className = 'oaks-toolbar-btn';
-    outBtn.textContent = '−';
-    outBtn.onclick = () => zoomCenter(0.85);
-
-    fitBtn = document.createElement('button');
-    fitBtn.type = 'button';
-    fitBtn.className = 'oaks-toolbar-btn';
-    fitBtn.textContent = '⤢';
-    fitBtn.onclick = () => {
-      hasUserZoomed = false;
-      fitToViewport({ animate: true });
-    };
-
-    inBtn = document.createElement('button');
-    inBtn.type = 'button';
-    inBtn.className = 'oaks-toolbar-btn';
-    inBtn.textContent = '+';
-    inBtn.onclick = () => zoomCenter(1.18);
-
-    toolbarEl.append(outBtn, fitBtn, inBtn);
+    const defaultStrings = tr('en');
+    notice = createNoticeBanner();
+    emptyState = createEmptyState();
+    pill = createSelectionPill();
+    toolbar = createCanvasToolbar({
+      labels: {
+        zoomOut: defaultStrings.zoomOut,
+        zoomFit: defaultStrings.fitView,
+        zoomIn: defaultStrings.zoomIn,
+      },
+      onZoomOut: () => zoomCenter(0.85),
+      onFit: () => {
+        hasUserZoomed = false;
+        fitToViewport({ animate: true });
+      },
+      onZoomIn: () => zoomCenter(1.18),
+    });
 
     viewportEl = document.createElement('div');
     viewportEl.className = 'topola-viewport';
@@ -392,21 +235,25 @@ export function createViewport(): ChartViewport {
     svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svgEl.id = 'topola-chart';
     svgEl.setAttribute('role', 'img');
-    svgEl.setAttribute('aria-label', tr('en').chartAriaLabel);
+    svgEl.setAttribute('aria-label', defaultStrings.chartAriaLabel);
     viewportEl.appendChild(svgEl);
 
-    app.append(viewportEl, emptyEl, noticeEl, pillEl, toolbarEl);
+    app.append(viewportEl, emptyState.element, notice.element, pill.element, toolbar.element);
 
-    // Panning via pointer drag (ignore clicks on interactive controls/cards/expanders)
+    // Panning via primary-button pointer drag (ignore clicks on interactive controls/cards/expanders)
     viewportEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       if ((e.target as HTMLElement)?.closest('button,.person-region,.expander')) return;
       dragging = true;
+      hasDraggedPastThreshold = false;
+      downClientX = e.clientX;
+      downClientY = e.clientY;
       startX = e.clientX - panX;
       startY = e.clientY - panY;
-      viewportEl!.classList.add('is-dragging');
     });
     window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
 
     // Cursor-anchored wheel zoom
     viewportEl.addEventListener(
@@ -496,42 +343,25 @@ export function createViewport(): ChartViewport {
 
   /** Shows or hides the top-left partial-dataset banner for bounded remote data sources (with dismiss button). */
   function setPartialNotice(visible: boolean, locale: string) {
-    if (!noticeEl) return;
-    if (!visible || noticeDismissed) {
-      noticeEl.hidden = true;
+    if (!notice) return;
+    if (!visible || notice.isDismissed()) {
+      notice.hide();
       return;
     }
     const s = tr(locale);
-    noticeEl.replaceChildren();
-    const textSpan = document.createElement('span');
-    textSpan.textContent = s.partialNotice;
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'oaks-notice-close';
-    closeBtn.textContent = '×';
-    closeBtn.title = s.dismissNotice;
-    closeBtn.setAttribute('aria-label', s.dismissNotice);
-    closeBtn.onclick = () => {
-      noticeDismissed = true;
-      if (noticeEl) noticeEl.hidden = true;
-    };
-    noticeEl.append(textSpan, closeBtn);
-    noticeEl.hidden = false;
+    notice.show(s.partialNotice, s.dismissNotice);
   }
 
   /** Shows the centered empty-state overlay and clears SVG contents. */
   function renderEmpty(locale: string) {
     hasChart = false;
     svgEl?.replaceChildren();
-    if (emptyEl) {
-      emptyEl.textContent = tr(locale).empty;
-      emptyEl.hidden = false;
-    }
+    emptyState?.show(tr(locale).empty);
   }
 
   function clearEmpty() {
     hasChart = true;
-    if (emptyEl) emptyEl.hidden = true;
+    emptyState?.hide();
   }
 
   /** Updates bottom-right zoom/fit labels and bottom-left selection pill. */
@@ -539,44 +369,30 @@ export function createViewport(): ChartViewport {
     const s = tr(locale);
     svgEl?.setAttribute('aria-label', s.chartAriaLabel);
 
-    if (outBtn) {
-      outBtn.title = s.zoomOut;
-      outBtn.setAttribute('aria-label', s.zoomOut);
-    }
-    if (fitBtn) {
-      fitBtn.title = s.fitView;
-      fitBtn.setAttribute('aria-label', s.fitView);
-    }
-    if (inBtn) {
-      inBtn.title = s.zoomIn;
-      inBtn.setAttribute('aria-label', s.zoomIn);
-    }
+    toolbar?.setLabels({
+      zoomOut: s.zoomOut,
+      zoomFit: s.fitView,
+      zoomIn: s.zoomIn,
+    });
 
-    if (!pillEl) return;
+    if (!pill) return;
     if (!showResetRoot || !selectedName) {
-      pillEl.hidden = true;
-      pillEl.replaceChildren();
+      pill.update(null);
       return;
     }
-
-    pillEl.replaceChildren();
-    const labelEl = document.createElement('span');
-    labelEl.className = 'oaks-pill-label';
-    labelEl.textContent = selectedName;
-    const rootBtn = document.createElement('button');
-    rootBtn.type = 'button';
-    rootBtn.className = 'oaks-pill-btn';
-    rootBtn.textContent = s.resetRoot;
-    rootBtn.onclick = onResetRoot;
-    pillEl.append(labelEl, rootBtn);
-    pillEl.hidden = false;
+    pill.update({
+      label: selectedName,
+      actionLabel: s.resetRoot,
+      onAction: onResetRoot,
+    });
   }
 
   function destroy() {
     resizeObserver?.disconnect();
     resizeObserver = null;
     window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', endDrag);
   }
 
   return {

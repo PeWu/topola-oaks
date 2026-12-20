@@ -1,6 +1,6 @@
 {
   "name": "topola-oaks",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -11,19 +11,22 @@
   "scripts": {
     "dev": "oaks dev",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "build": "oaks pack --entry src/index.ts --out dist/plugin.js --manifest manifest.json --manifest-out dist/manifest.json",
     "validate": "oaks validate --manifest dist/manifest.json",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@oaksjs/plugin": "^0.1.2",
+    "@oaksjs/plugin": "^0.1.4",
     "jspdf": "^4.2.0",
     "topola": "^4.0.0"
   },
   "devDependencies": {
-    "@oaksjs/devtools": "^0.2.0",
+    "@oaksjs/devtools": "^0.3.0",
+    "jsdom": "^26.1.0",
     "prettier": "^3.5.3",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
   }
 }
