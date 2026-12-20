@@ -57,6 +57,58 @@ let baseGeneration = 0;
 let chartInstance: Chart<any> | null = null;
 /** Signals `onLayout` whether to recenter/fit the camera after the next Topola layout pass. */
 let shouldResetPositionOnLayout = true;
+/** Monotonic counter incremented on root/settings navigations so stale async fetches/media do not clobber newer views. */
+let navigationSeq = 0;
+/** Maps person IDs to safe CSS class tokens (`oaks-p-<n>`) for O(1) DOM selection highlighting without re-layout. */
+const personClassMap = new Map<string, string>();
+
+function getPersonClass(personId: string): string {
+  let cls = personClassMap.get(personId);
+  if (!cls) {
+    cls = `oaks-p-${personClassMap.size}`;
+    personClassMap.set(personId, cls);
+  }
+  return cls;
+}
+
+/** Updates `.oaks-selected` directly on rendered person regions without triggering a full Topola re-layout. */
+function syncSelectionHighlight() {
+  const svgEl = viewport.getSvg();
+  if (!svgEl) return;
+  for (const el of svgEl.querySelectorAll('.person-region.oaks-selected')) {
+    el.classList.remove('oaks-selected');
+  }
+  if (selectedPersonId) {
+    const cls = personClassMap.get(selectedPersonId);
+    if (cls) {
+      for (const el of svgEl.querySelectorAll(`.person-region.${cls}`)) {
+        el.classList.add('oaks-selected');
+      }
+    }
+  }
+}
+
+/** Computes the exact SVG center of the root person's card, falling back to `layout.origin`. */
+function getFocusPoint(layout: LayoutResult, personId: string | null): [number, number] {
+  const rootNode = layout.nodes.find((n) => n.isRoot);
+  if (rootNode) {
+    const region =
+      (personId
+        ? rootNode.regions.find((r) => r.kind === 'person' && r.id === personId)
+        : undefined) ?? rootNode.regions.find((r) => r.kind === 'person');
+    if (region) {
+      return [
+        layout.origin[0] + rootNode.x + region.x + region.width / 2,
+        layout.origin[1] + rootNode.y + region.y + region.height / 2,
+      ];
+    }
+    return [
+      layout.origin[0] + rootNode.x + rootNode.bounds.x + rootNode.bounds.width / 2,
+      layout.origin[1] + rootNode.y + rootNode.bounds.y + rootNode.bounds.height / 2,
+    ];
+  }
+  return layout.origin;
+}
 
 // ---------------------------------------------------------------------------
 // Topola Chart Configuration & Rendering
@@ -93,6 +145,11 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
   const ancGens = Number(settings.ancestorGenerations ?? 4);
   const descGens = Number(settings.descendantGenerations ?? 4);
 
+  const personIdScheme: StyleScheme = {
+    id: 'oaks-person-id',
+    classifyPerson: ({ personId }) => getPersonClass(personId),
+  };
+
   const selectionScheme: StyleScheme = {
     id: 'oaks-selection',
     classifyPerson: ({ personId }) => (personId === selectedPersonId ? 'oaks-selected' : undefined),
@@ -104,10 +161,11 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
       : colorSchemeName === 'none'
         ? []
         : [generationScheme()]),
+    personIdScheme,
     selectionScheme,
   ];
 
-  /** Handles person card clicks: first click selects; second click re-roots the chart on that person. */
+  /** Handles person card clicks: first click selects; second click re-roots/recenters the chart on that person. */
   const onPersonClick = (info: ClickInfo) => {
     const prevSelected = selectedPersonId;
     selectedPersonId = info.id;
@@ -116,6 +174,7 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
       // First click selects; second click on the already-selected person smoothly glides/re-roots
       rootPersonId = info.id;
       baseGeneration = info.generation;
+      const seq = ++navigationSeq;
       ctxRef?.setRootPerson(info.id);
       if (ctxRef?.init.sourceInfo.isEager && chartInstance) {
         shouldResetPositionOnLayout = true;
@@ -128,7 +187,7 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
         void dataStore
           .loadNeighborhoodMedia(activeCtx, { rootPersonId, selectedPersonId, settings })
           .then((graphRebuilt) => {
-            if (graphRebuilt) {
+            if (graphRebuilt && seq === navigationSeq) {
               drawChart({ animate: false, rebuildConfig: true, resetPosition: false });
             }
           });
@@ -136,16 +195,16 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
         void dataStore
           .fetchData(ctxRef, { rootPersonId, selectedPersonId, settings })
           .then(({ graphChanged, resolvedRootId }) => {
+            if (seq !== navigationSeq) return;
             rootPersonId = resolvedRootId;
             drawChart({ animate: true, rebuildConfig: graphChanged, resetPosition: true });
           });
       }
-    } else if (chartInstance && rootPersonId) {
-      shouldResetPositionOnLayout = false;
-      chartInstance.update(
-        { startIndi: rootPersonId, baseGeneration, collapsed },
-        { animate: false },
-      );
+    } else if (prevSelected === info.id && info.id === rootPersonId && info.event.detail >= 2) {
+      // Double-clicking the current root person smoothly recenters the viewport on them
+      viewport.recenter({ animate: true });
+    } else {
+      syncSelectionHighlight();
     }
     syncToolbar();
   };
@@ -165,12 +224,19 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
     }
   };
 
-  /** Records the latest laid-out chart dimensions and recenters the viewport when requested. */
+  /** Records the latest laid-out chart dimensions and recenters or anchors the viewport. */
   const onLayout = (layout: LayoutResult, info: { animated: boolean }) => {
     viewport.setChartSize(layout.size);
+    const focus = getFocusPoint(layout, rootPersonId);
     if (shouldResetPositionOnLayout) {
       shouldResetPositionOnLayout = false;
-      viewport.fitToViewport({ animate: info.animated, origin: layout.origin });
+      viewport.fitToViewport({
+        animate: info.animated,
+        origin: layout.origin,
+        focus,
+      });
+    } else {
+      viewport.compensateOriginShift(layout.origin, { animate: info.animated, focus });
     }
   };
 
@@ -254,11 +320,11 @@ function drawChart(options: { animate: boolean; rebuildConfig: boolean; resetPos
 }
 
 /** Fetches missing portraits in the background and refreshes cards in place without blocking initial render. */
-function scheduleBackgroundMedia(ctx: OaksPluginContext<'simple'>) {
+function scheduleBackgroundMedia(ctx: OaksPluginContext<'simple'>, seq: number) {
   void dataStore
     .loadNeighborhoodMedia(ctx, { rootPersonId, selectedPersonId, settings })
     .then((graphRebuilt) => {
-      if (graphRebuilt) {
+      if (graphRebuilt && seq === navigationSeq) {
         drawChart({ animate: false, rebuildConfig: true, resetPosition: false });
       }
     });
@@ -285,15 +351,22 @@ createPlugin<'simple'>({
     }
     viewport.setTheme(init.theme);
     viewport.ensureMounted();
+    const seq = ++navigationSeq;
     const { resolvedRootId } = await dataStore.fetchData(ctx, {
       rootPersonId,
       selectedPersonId,
       settings,
     });
+    if (seq !== navigationSeq) {
+      return {
+        settingsSchema: buildSettingsSchema(locale),
+        supportedExports: ['svg', 'png', 'pdf', 'print-html'] satisfies ExportFormat[],
+      };
+    }
     rootPersonId = resolvedRootId;
     // Initial paint jumps cleanly into view; subsequent clicks & navigation glide with animations
     drawChart({ animate: false, rebuildConfig: true, resetPosition: true });
-    scheduleBackgroundMedia(ctx);
+    scheduleBackgroundMedia(ctx, seq);
     return {
       settingsSchema: buildSettingsSchema(locale),
       supportedExports: ['svg', 'png', 'pdf', 'print-html'] satisfies ExportFormat[],
@@ -306,25 +379,24 @@ createPlugin<'simple'>({
       return;
     }
     rootPersonId = personId;
+    const seq = ++navigationSeq;
     const { graphChanged, resolvedRootId } = await dataStore.fetchData(ctx, {
       rootPersonId,
       selectedPersonId,
       settings,
     });
+    if (seq !== navigationSeq) return;
     rootPersonId = resolvedRootId;
     drawChart({ animate: true, rebuildConfig: graphChanged, resetPosition: true });
-    scheduleBackgroundMedia(ctx);
+    scheduleBackgroundMedia(ctx, seq);
   },
   /** Syncs local selection state, card highlight, and the selection pill when the host shell selects a person. */
   onSelectedPersonChange(personId) {
-    selectedPersonId = personId;
-    if (chartInstance && rootPersonId) {
-      shouldResetPositionOnLayout = false;
-      chartInstance.update(
-        { startIndi: rootPersonId, baseGeneration, collapsed },
-        { animate: false },
-      );
+    if (personId === selectedPersonId) {
+      return;
     }
+    selectedPersonId = personId;
+    syncSelectionHighlight();
     syncToolbar();
   },
   /** Applies light/dark theme tokens when the host shell switches themes. */
@@ -334,14 +406,16 @@ createPlugin<'simple'>({
   /** Applies updated chart settings, fetches any newly required generations, and re-renders. */
   async onSettingsChange(nextSettings, ctx) {
     settings = { ...settings, ...nextSettings };
+    const seq = ++navigationSeq;
     const { resolvedRootId } = await dataStore.fetchData(ctx, {
       rootPersonId,
       selectedPersonId,
       settings,
     });
+    if (seq !== navigationSeq) return;
     rootPersonId = resolvedRootId;
     drawChart({ animate: true, rebuildConfig: true, resetPosition: true });
-    scheduleBackgroundMedia(ctx);
+    scheduleBackgroundMedia(ctx, seq);
   },
   /** Updates the active locale, pushes a localized settings schema to the shell, and redraws labels. */
   onLocaleChange(nextLocale, ctx) {
