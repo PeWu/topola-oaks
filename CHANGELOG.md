@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.9] - 2026-12-20
+
+- Reliably center the clicked person on double-click in large trees
+- Require double-click (or Enter / bottom-left pill) to re-root so single clicks always select only
+
 ## [0.1.8] - 2026-12-19
 
 - Support light and dark themes via `onThemeChange` and `--oaks-*` CSS tokens.

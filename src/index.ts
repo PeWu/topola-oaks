@@ -165,13 +165,14 @@ function buildChartConfig(graph: ModelGraph): ChartConfig<any> {
     selectionScheme,
   ];
 
-  /** Handles person card clicks: first click selects; second click re-roots/recenters the chart on that person. */
+  /** Handles person card clicks: single click selects; double-click or Enter re-roots/recenters on that person. */
   const onPersonClick = (info: ClickInfo) => {
     const prevSelected = selectedPersonId;
+    const isActivate = info.event.detail >= 2 || info.event.detail === 0;
     selectedPersonId = info.id;
     ctxRef?.selectPerson(info.id);
-    if (prevSelected === info.id && info.id !== rootPersonId) {
-      // First click selects; second click on the already-selected person smoothly glides/re-roots
+    if (isActivate && info.id !== rootPersonId) {
+      // Double-click (or keyboard Enter) smoothly glides/re-roots on the clicked person
       rootPersonId = info.id;
       baseGeneration = info.generation;
       const seq = ++navigationSeq;
