@@ -219,4 +219,72 @@ describe('createDataStore', () => {
     store.destroy();
     expect(revokeMediaObjectUrl).toHaveBeenCalledWith('blob:portrait-m1');
   });
+
+  it('merges All relatives data into cumulative store on lazy sources without discarding rootPersonId', async () => {
+    const store = createDataStore();
+    const ctx = makeMockCtx({
+      isEager: false,
+      getAncestors: vi.fn(async () => ({
+        format: 'simple' as const,
+        data: { individuals: [makePerson('I_ROOT')], families: [] },
+        complete: false,
+      })),
+      getDescendants: vi.fn(async () => ({
+        format: 'simple' as const,
+        data: { individuals: [], families: [] },
+        complete: false,
+      })),
+      getAll: vi.fn(async () => ({
+        format: 'simple' as const,
+        data: { individuals: [makePerson('I_OTHER')], families: [] },
+        complete: false,
+      })),
+    });
+
+    await store.fetchData(ctx, {
+      rootPersonId: 'I_ROOT',
+      selectedPersonId: null,
+      settings: { ...DEFAULT_SETTINGS, chartType: 'hourglass' },
+    });
+    expect(store.hasPerson('I_ROOT')).toBe(true);
+
+    const res = await store.fetchData(ctx, {
+      rootPersonId: 'I_ROOT',
+      selectedPersonId: null,
+      settings: { ...DEFAULT_SETTINGS, chartType: 'relatives' },
+    });
+
+    expect(res.graphChanged).toBe(true);
+    expect(res.resolvedRootId).toBe('I_ROOT');
+    expect(store.hasPerson('I_ROOT')).toBe(true);
+    expect(store.hasPerson('I_OTHER')).toBe(true);
+    expect(store.getPerson('I_ROOT')?.id).toBe('I_ROOT');
+    expect(store.isComplete()).toBe(false);
+  });
+
+  it('rebuilds the ModelGraph when rebuildGraph(locale) is called', async () => {
+    const store = createDataStore();
+    const ctx = makeMockCtx({
+      isEager: true,
+      getAll: vi.fn(async () => ({
+        format: 'simple' as const,
+        data: { individuals: [makePerson('I1')], families: [] },
+        complete: true,
+      })),
+    });
+
+    await store.fetchData(ctx, {
+      rootPersonId: 'I1',
+      selectedPersonId: null,
+      settings: DEFAULT_SETTINGS,
+      locale: 'en',
+    });
+    const firstGraph = store.getGraph();
+    expect(firstGraph).not.toBeNull();
+
+    store.rebuildGraph('pl');
+    const secondGraph = store.getGraph();
+    expect(secondGraph).not.toBeNull();
+    expect(secondGraph).not.toBe(firstGraph);
+  });
 });

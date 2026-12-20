@@ -6,9 +6,10 @@ import * as i18n from './i18n.js';
 describe('export helpers', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  it('strips expanders and removes xlink:href when inlining blob: images', async () => {
+  it('strips expanders and inlines blob: images without calling fetch()', async () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.style.transform = 'translate(10px, 20px) scale(1.5)';
 
@@ -20,20 +21,34 @@ describe('export helpers', () => {
     img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', 'blob:portrait-1');
     svg.appendChild(img);
 
-    const pngBytes = new Uint8Array([137, 80, 78, 71]);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        blob: async () => new Blob([pngBytes], { type: 'image/png' }),
-      })),
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
+      'data:image/png;base64,iVBORw0KGgo=',
     );
+
+    class MockBlobImage {
+      naturalWidth = 16;
+      naturalHeight = 16;
+      onload: (() => void) | null = null;
+      onerror: ((err: unknown) => void) | null = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal('Image', MockBlobImage);
 
     const serialized = await serializeStandaloneSvg(svg, [600, 400]);
 
+    expect(fetchSpy).not.toHaveBeenCalled();
     expect(serialized).not.toContain('class="expander"');
     expect(serialized).toContain('viewBox="0 0 600 400"');
-    expect(serialized).toContain('href="data:image/png;base64,');
-    expect(serialized).not.toContain('xlink:href="blob:portrait-1"');
+    expect(serialized).toContain('href="data:image/png;base64,iVBORw0KGgo="');
     expect(serialized).not.toContain('blob:portrait-1');
   });
 
@@ -78,6 +93,48 @@ describe('export helpers', () => {
     const normalCanvas = await renderSvgToCanvas(svg, [800, 600], 2);
     expect(normalCanvas.width).toBe(1600);
     expect(normalCanvas.height).toBe(1200);
+  });
+
+  it('respects options.scale for PNG export', async () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const fillRect = vi.fn();
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillStyle: '',
+      fillRect,
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+    let capturedWidth = 0;
+    let capturedHeight = 0;
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
+      this: HTMLCanvasElement,
+      cb,
+    ) {
+      capturedWidth = this.width;
+      capturedHeight = this.height;
+      cb({
+        arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+      } as unknown as Blob);
+    });
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:svg-export'),
+      revokeObjectURL: vi.fn(),
+    });
+    class MockImage {
+      onload: (() => void) | null = null;
+      onerror: ((err: unknown) => void) | null = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal('Image', MockImage);
+
+    const res = await exportChart('png', svg, [400, 300], 'en', { scale: 3 });
+    expect(res.mimeType).toBe('image/png');
+    expect(res.filename).toBe('topola-tree.png');
+    expect(capturedWidth).toBe(1200);
+    expect(capturedHeight).toBe(900);
   });
 
   it('escapes HTML in print-html title and wraps standalone SVG', async () => {

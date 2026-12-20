@@ -29,6 +29,8 @@ export interface DataStore {
   isComplete(): boolean;
   hasPerson(id: string | null): boolean;
   getPerson(id: string | null): SimpleIndividual | undefined;
+  /** Rebuilds the cached Topola `ModelGraph` for the given locale (e.g. on locale switch). */
+  rebuildGraph(locale?: string): void;
   /**
    * Loads or expands genealogy data from the OAKS shell
    * and rebuilds the cached Topola `ModelGraph` when data changed.
@@ -248,6 +250,7 @@ function mergeFamily(prev: SimpleFamily | undefined, next: SimpleFamily): Simple
 /** Creates the stateful data & media store backing the Topola chart. */
 export function createDataStore(): DataStore {
   let currentData: SimpleData = { individuals: [], families: [] };
+  let personById = new Map<string, SimpleIndividual>();
   let currentGraph: ModelGraph | null = null;
   let loadedFullEagerDataset = false;
   let datasetComplete = true;
@@ -255,6 +258,55 @@ export function createDataStore(): DataStore {
   const mediaUrls = new Map<string, string>();
   /** Shared media cache that deduplicates in-flight fetches and revokes `blob:` URLs on `destroy()`. */
   let mediaCache: MediaCache | null = null;
+
+  function setCurrentData(data: SimpleData) {
+    currentData = data;
+    personById = new Map<string, SimpleIndividual>(data.individuals.map((i) => [i.id, i]));
+  }
+
+  /** Merges one or more incoming `SimpleData` payloads into `currentData` without discarding existing records. */
+  function mergeIntoCurrentData(datasets: readonly SimpleData[]): boolean {
+    const indMap = new Map<string, SimpleIndividual>(personById);
+    const famMap = new Map<string, SimpleFamily>(currentData.families.map((f) => [f.id, f]));
+    let mergedChanges = false;
+    for (const dataset of datasets) {
+      for (const ind of dataset.individuals) {
+        const prev = indMap.get(ind.id);
+        const merged = mergeIndividual(prev, ind);
+        if (hasIndividualChanged(prev, merged)) {
+          mergedChanges = true;
+        }
+        indMap.set(ind.id, merged);
+      }
+      for (const fam of dataset.families) {
+        const prev = famMap.get(fam.id);
+        const merged = mergeFamily(prev, fam);
+        if (
+          !prev ||
+          merged.children.length !== prev.children.length ||
+          merged.husb !== prev.husb ||
+          merged.wife !== prev.wife ||
+          !eventsEqual(prev.marriage, merged.marriage) ||
+          !eventsEqual(prev.divorce, merged.divorce)
+        ) {
+          mergedChanges = true;
+        }
+        famMap.set(fam.id, merged);
+      }
+    }
+    personById = indMap;
+    currentData = {
+      individuals: Array.from(indMap.values()),
+      families: Array.from(famMap.values()),
+    };
+    return mergedChanges;
+  }
+
+  function rebuildGraph(locale = 'en') {
+    if (!currentGraph && currentData.individuals.length === 0) return;
+    const unnamedLabel = tr(locale).unnamed;
+    currentGraph = createModelGraph(simpleDataToTopolaModel(currentData, mediaUrls, unnamedLabel));
+  }
 
   function ensureMediaCache(ctx: OaksPluginContext<'simple'>): MediaCache {
     if (!mediaCache) {
@@ -315,10 +367,7 @@ export function createDataStore(): DataStore {
   ): Promise<boolean> {
     const loadedAnyMedia = await fetchMissingMedia(ctx, params, signal);
     if (loadedAnyMedia && !signal?.aborted) {
-      const unnamedLabel = tr(params.locale ?? 'en').unnamed;
-      currentGraph = createModelGraph(
-        simpleDataToTopolaModel(currentData, mediaUrls, unnamedLabel),
-      );
+      rebuildGraph(params.locale ?? 'en');
     }
     return loadedAnyMedia;
   }
@@ -339,14 +388,18 @@ export function createDataStore(): DataStore {
     // person animates smoothly in-place on the same ModelGraph (just like topola-viewer).
     if (ctx.init.sourceInfo.isEager && loadedFullEagerDataset && currentGraph) {
       dataChanged = false;
-    } else if (ctx.init.sourceInfo.isEager || chartType === 'relatives' || !rootPersonId) {
+    } else if (ctx.init.sourceInfo.isEager) {
       const all = await ctx.getAll(queryOpts);
-      currentData = all.data;
+      setCurrentData(all.data);
       datasetComplete = all.complete;
-      if (ctx.init.sourceInfo.isEager) {
-        loadedFullEagerDataset = true;
-      }
+      loadedFullEagerDataset = true;
       dataChanged = true;
+    } else if (chartType === 'relatives' || !rootPersonId) {
+      const all = await ctx.getAll(queryOpts);
+      // Merge into existing cumulative data on lazy sources so previously loaded rootPersonId isn't discarded
+      const mergedChanges = mergeIntoCurrentData([all.data]);
+      datasetComplete = all.complete;
+      dataChanged = mergedChanges || !currentGraph;
     } else {
       const queries: Promise<{ data: SimpleData; complete: boolean }>[] = [];
       if (chartType === 'hourglass' || chartType === 'ancestors') {
@@ -359,40 +412,7 @@ export function createDataStore(): DataStore {
       }
       const results = await Promise.all(queries);
       // Merge into existing cumulative data so previous nodes can glide smoothly into their new places
-      const indMap = new Map<string, SimpleIndividual>(
-        currentData.individuals.map((i) => [i.id, i]),
-      );
-      const famMap = new Map<string, SimpleFamily>(currentData.families.map((f) => [f.id, f]));
-      let mergedChanges = false;
-      for (const r of results) {
-        for (const ind of r.data.individuals) {
-          const prev = indMap.get(ind.id);
-          const merged = mergeIndividual(prev, ind);
-          if (hasIndividualChanged(prev, merged)) {
-            mergedChanges = true;
-          }
-          indMap.set(ind.id, merged);
-        }
-        for (const fam of r.data.families) {
-          const prev = famMap.get(fam.id);
-          const merged = mergeFamily(prev, fam);
-          if (
-            !prev ||
-            merged.children.length !== prev.children.length ||
-            merged.husb !== prev.husb ||
-            merged.wife !== prev.wife ||
-            !eventsEqual(prev.marriage, merged.marriage) ||
-            !eventsEqual(prev.divorce, merged.divorce)
-          ) {
-            mergedChanges = true;
-          }
-          famMap.set(fam.id, merged);
-        }
-      }
-      currentData = {
-        individuals: Array.from(indMap.values()),
-        families: Array.from(famMap.values()),
-      };
+      const mergedChanges = mergeIntoCurrentData(results.map((r) => r.data));
       datasetComplete = results.length > 0 && results.every((r) => r.complete);
       dataChanged = mergedChanges || !currentGraph;
     }
@@ -419,8 +439,9 @@ export function createDataStore(): DataStore {
     getData: () => currentData,
     getGraph: () => currentGraph,
     isComplete: () => datasetComplete,
-    hasPerson: (id) => Boolean(id && currentData.individuals.some((i) => i.id === id)),
-    getPerson: (id) => (id ? currentData.individuals.find((i) => i.id === id) : undefined),
+    hasPerson: (id) => Boolean(id && personById.has(id)),
+    getPerson: (id) => (id ? personById.get(id) : undefined),
+    rebuildGraph,
     fetchData,
     loadNeighborhoodMedia,
     destroy,

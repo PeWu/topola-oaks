@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.11] - 2026-12-20
+
+- Adopt `@oaksjs/plugin@^0.1.5` (`createSvgViewport`, `inlineSvgBlobImages`, `mergeSettings`) and `@oaksjs/devtools@^0.3.1`
+- Use CSP-safe portrait inlining, honor `onExport` `scale` option, and add `:focus-visible` outlines for cards and expanders
+- Merge `All relatives` data on lazy sources without discarding `rootPersonId`, index people in a `Map`, rebuild graph on locale change, recenter on keyboard Enter, and add protocol tests
+
 ## [0.1.10] - 2026-12-20
 
 - Adopt `@oaksjs/plugin@^0.1.4` shared theme, chrome, media cache, and `createRenderController()` cancellation helpers

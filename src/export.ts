@@ -2,8 +2,8 @@
  * Standalone chart export helpers (SVG, PNG, PDF, and printable HTML).
  */
 
-import type { ExportFormat, ExportResult } from '@oaksjs/plugin';
-import { escapeHtml } from '@oaksjs/plugin/helpers';
+import type { ExportFormat, ExportOptions, ExportResult } from '@oaksjs/plugin';
+import { escapeHtml, inlineSvgBlobImages } from '@oaksjs/plugin/helpers';
 import { jsPDF } from 'jspdf';
 import { tr } from './i18n.js';
 
@@ -16,7 +16,7 @@ export async function serializeStandaloneSvg(
   chartSize: [number, number],
 ): Promise<string> {
   if (!svgEl) return '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
-  const clone = svgEl.cloneNode(true) as SVGSVGElement;
+  const clone = await inlineSvgBlobImages(svgEl);
   // Strip interactive +/- expanders from exported SVG/PNG/PDF/print output
   clone.querySelectorAll('g.expanders, g.expander').forEach((el) => el.remove());
   clone.style.transform = '';
@@ -29,29 +29,6 @@ export async function serializeStandaloneSvg(
     'viewBox',
     `0 0 ${Math.max(100, Math.ceil(w))} ${Math.max(100, Math.ceil(h))}`,
   );
-
-  // Inline any blob: images as data: URIs so exported SVG/PNG/PDF are completely self-contained
-  const imgs = Array.from(clone.querySelectorAll('image'));
-  for (const img of imgs) {
-    const href = img.getAttribute('href') || img.getAttribute('xlink:href');
-    if (href && href.startsWith('blob:')) {
-      try {
-        const resp = await fetch(href);
-        const blob = await resp.blob();
-        const dataUrl = await new Promise<string>((res, rej) => {
-          const reader = new FileReader();
-          reader.onload = () => res(String(reader.result));
-          reader.onerror = rej;
-          reader.readAsDataURL(blob);
-        });
-        img.setAttribute('href', dataUrl);
-        img.removeAttribute('xlink:href');
-        img.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
-      } catch {
-        // keep original
-      }
-    }
-  }
   return new XMLSerializer().serializeToString(clone);
 }
 
@@ -97,20 +74,23 @@ export async function exportChart(
   svgEl: SVGSVGElement | null,
   chartSize: [number, number],
   locale = 'en',
+  options?: ExportOptions,
 ): Promise<ExportResult> {
   if (format === 'svg') {
     const svg = await serializeStandaloneSvg(svgEl, chartSize);
     return { mimeType: 'image/svg+xml', data: svg, filename: 'topola-tree.svg' };
   }
   if (format === 'png') {
-    const canvas = await renderSvgToCanvas(svgEl, chartSize, 2);
+    const scale = options?.scale ?? 2;
+    const canvas = await renderSvgToCanvas(svgEl, chartSize, scale);
     const blob = await new Promise<Blob>((res, rej) =>
       canvas.toBlob((b) => (b ? res(b) : rej(new Error('PNG export failed'))), 'image/png'),
     );
     return { mimeType: 'image/png', data: await blob.arrayBuffer(), filename: 'topola-tree.png' };
   }
   if (format === 'pdf') {
-    const canvas = await renderSvgToCanvas(svgEl, chartSize, 2);
+    const scale = options?.scale ?? 2;
+    const canvas = await renderSvgToCanvas(svgEl, chartSize, scale);
     const imgData = canvas.toDataURL('image/png');
     const orientation = canvas.width >= canvas.height ? 'l' : 'p';
     const pdf = new jsPDF({
