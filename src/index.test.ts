@@ -9,6 +9,7 @@ const mockChartInstances: Array<{
   config: ChartConfig<TextBoxTheme>;
   update: ReturnType<typeof vi.fn>;
   setConfig: ReturnType<typeof vi.fn>;
+  patchConfig: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
 }> = [];
 
@@ -22,7 +23,28 @@ vi.mock('topola/core', async (importOriginal) => {
         const layout: LayoutResult = {
           size: [600, 400],
           origin: [300, 200],
-          nodes: [],
+          nodes: [
+            {
+              id: 'N1',
+              indiId: 'I1',
+              generation: 0,
+              isRoot: true,
+              x: 0,
+              y: 0,
+              bounds: { x: 0, y: 0, width: 100, height: 60 },
+              regions: [],
+            },
+            {
+              id: 'N2',
+              indiId: 'I2',
+              generation: -1,
+              isRoot: false,
+              x: 0,
+              y: -120,
+              bounds: { x: 0, y: 0, width: 100, height: 60 },
+              regions: [],
+            },
+          ],
           links: [],
         } as unknown as LayoutResult;
         currentConfig.onLayout?.(layout, { animated });
@@ -44,6 +66,9 @@ vi.mock('topola/core', async (importOriginal) => {
             emitLayout(Boolean(updateOpts?.animate));
           },
         ),
+        patchConfig: vi.fn((patch: Partial<ChartConfig<TextBoxTheme>>) => {
+          currentConfig = { ...currentConfig, ...patch };
+        }),
         dispose: vi.fn(),
       };
       mockChartInstances.push(instance);
@@ -325,7 +350,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     ).toBe('Dzieci');
     expect(chart.config.personLabel?.({ personId: 'I2', node: {} as never })).toBe('Anna Kowalska');
 
-    // Single click selects only (does not re-root)
+    // Single click selects only (does not re-root) and updates schemes via patchConfig
     const updateCallsBefore = chart.update.mock.calls.length;
     chart.config.onPersonClick?.({
       id: 'I2',
@@ -333,11 +358,13 @@ describe('topola-oaks protocol & lifecycle', () => {
       generation: -1,
       modifiers: { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false },
       event: new MouseEvent('click', { detail: 1 }),
+      trigger: 'click',
     });
     await host.flush();
     expect(host.selectedPeople).toContain('I2');
     expect(host.rootRequests).toEqual([]);
     expect(chart.update).toHaveBeenCalledTimes(updateCallsBefore);
+    expect(chart.patchConfig).toHaveBeenCalledTimes(1);
 
     // Double click selects and re-roots
     chart.config.onPersonClick?.({
@@ -346,6 +373,7 @@ describe('topola-oaks protocol & lifecycle', () => {
       generation: -1,
       modifiers: { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false },
       event: new MouseEvent('click', { detail: 2 }),
+      trigger: 'dblclick',
     });
     await host.flush();
     expect(host.rootRequests).toContain('I2');
@@ -353,6 +381,63 @@ describe('topola-oaks protocol & lifecycle', () => {
       expect.objectContaining({ startIndi: 'I2', baseGeneration: -1 }),
       { animate: true },
     );
+
+    plugin.destroy();
+    host.close();
+  });
+
+  it('applies dark theme presets, card maxWidth, light-paper export, and localized off-graph pill', async () => {
+    const host = createMockPluginHost({
+      sourceInfo: { isEager: true },
+      defaultData: SAMPLE_DATA,
+    });
+    const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
+
+    await host.init({ rootPersonId: 'I1', selectedPersonId: null, locale: 'en', theme: 'dark' });
+    const chart = mockChartInstances[0]!;
+    expect(chart.config.theme?.boxFill).toBe('#1e293b');
+    expect(chart.config.theme?.maxWidth).toBe(260);
+
+    // Off-graph selection shows localized fallback instead of raw internal ID
+    await host.setSelectedPerson('I_OFF_GRAPH');
+    const pill = document.querySelector('.oaks-selection-pill') as HTMLElement | null;
+    expect(pill?.hidden).toBe(false);
+    expect(pill?.textContent).toContain('Selected person');
+    expect(pill?.textContent).not.toContain('I_OFF_GRAPH');
+
+    // External onRootPersonChange preserves tracked baseGeneration from layout
+    await host.setRootPerson('I2');
+    expect(chart.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startIndi: 'I2', baseGeneration: -1 }),
+      { animate: true },
+    );
+
+    // Dark-mode export renders a temporary light-paper chart and disposes it
+    const svgRes = await host.exportChart('svg');
+    expect(svgRes.mimeType).toBe('image/svg+xml');
+    expect(mockChartInstances).toHaveLength(2);
+    expect(mockChartInstances[1]!.config.theme?.boxFill).toBeUndefined();
+    expect(mockChartInstances[1]!.dispose).toHaveBeenCalledTimes(1);
+
+    plugin.destroy();
+    host.close();
+  });
+
+  it('re-localizes active error states on onLocaleChange instead of showing empty state', async () => {
+    const host = createMockPluginHost({
+      sourceInfo: { isEager: true },
+      onGetAll: async () => {
+        throw new Error('Offline');
+      },
+    });
+    const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
+
+    await host.init({ rootPersonId: 'I1', locale: 'en' });
+    const emptyEl = document.querySelector('.oaks-empty') as HTMLElement | null;
+    expect(emptyEl?.textContent).toContain('Could not load genealogy data');
+
+    await host.setLocale('PL-pl');
+    expect(emptyEl?.textContent).toContain('Nie udało się wczytać danych genealogicznych');
 
     plugin.destroy();
     host.close();

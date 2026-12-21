@@ -174,34 +174,39 @@ describe('export helpers', () => {
     ).rejects.toThrow('Unsupported export format: webp');
   });
 
-  it('falls back to scale 2 for invalid scale values and throws when 2D context is unavailable', async () => {
+  it('rejects invalid scale values and throws when 2D context is unavailable', async () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const badScale of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expect(renderSvgToCanvas(svg, [300, 200], badScale)).rejects.toThrow(
+        'Export scale must be a positive finite number',
+      );
+      await expect(exportChart('png', svg, [300, 200], 'en', { scale: badScale })).rejects.toThrow(
+        'Export scale must be a positive finite number',
+      );
+      await expect(exportChart('pdf', svg, [300, 200], 'en', { scale: badScale })).rejects.toThrow(
+        'Export scale must be a positive finite number',
+      );
+    }
+
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    await expect(renderSvgToCanvas(svg, [300, 200], Number.NaN)).rejects.toThrow(
+    await expect(renderSvgToCanvas(svg, [300, 200], 2)).rejects.toThrow(
       'Canvas 2D context unavailable',
     );
+  });
 
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      fillStyle: '',
-      fillRect: vi.fn(),
-      drawImage: vi.fn(),
-    } as unknown as CanvasRenderingContext2D);
-    vi.stubGlobal('URL', {
-      ...URL,
-      createObjectURL: vi.fn(() => 'blob:svg-export'),
-      revokeObjectURL: vi.fn(),
-    });
-    class MockImage {
-      onload: (() => void) | null = null;
-      onerror: ((err: unknown) => void) | null = null;
-      set src(_value: string) {
-        queueMicrotask(() => this.onload?.());
-      }
-    }
-    vi.stubGlobal('Image', MockImage);
+  it('clears transition style, strips selection classes, and handles uppercase Polish locale', async () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.transition = 'transform 300ms ease';
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'person-region oaks-selected');
+    svg.appendChild(g);
 
-    const canvas = await renderSvgToCanvas(svg, [300, 200], -5);
-    expect(canvas.width).toBe(600);
-    expect(canvas.height).toBe(400);
+    const serialized = await serializeStandaloneSvg(svg, [400, 300]);
+    expect(serialized).not.toContain('300ms');
+    expect(serialized).not.toContain('oaks-selected');
+
+    const htmlRes = await exportChart('print-html', svg, [400, 300], 'PL-PL');
+    expect(htmlRes.data).toContain('<html lang="pl">');
+    expect(htmlRes.data).toContain('<title>Drzewo rodzinne Topola</title>');
   });
 });

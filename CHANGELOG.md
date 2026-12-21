@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.13] - 2026-12-21
+
+- Add full dark-mode card styling, dark generation and sex color palettes, and legible light-paper exports for SVG, PNG, PDF, and printing
+- Fit the full hourglass or tree cleanly inside the viewport on initial load and mobile resize without cropping top ancestors, and cap card widths so long place names stay compact
+- Smooth out card selection highlights without extra re-layouts, allow keyboard Enter on the root card to recenter, and keep generation colors stable when re-rooting from the selection bar
+- Prevent failed online lookups from corrupting the active root person, localize off-graph selections and error banners cleanly on language switch, and show partial-dataset notices across all chart modes
+
 ## [0.1.12] - 2026-12-20
 
 - Upgrade to `topola@^4.2.0`, `@oaksjs/plugin@^0.1.6`, and `@oaksjs/devtools@^0.3.2`

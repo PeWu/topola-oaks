@@ -5,35 +5,39 @@
 import type { ExportFormat, ExportOptions, ExportResult } from '@oaksjs/plugin';
 import { escapeHtml, inlineSvgBlobImages } from '@oaksjs/plugin/helpers';
 import { jsPDF } from 'jspdf';
+import { toStandaloneSvg } from 'topola/core';
 import { tr } from './i18n.js';
 
 const MIN_EXPORT_DIM = 100;
+const MAX_CANVAS_SIDE = 4096;
 
-function normalizeExportScale(raw: unknown): number {
-  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 2;
+/** Validates that an export scale factor is a positive finite number. */
+function assertValidScale(scale: number): void {
+  if (!Number.isFinite(scale) || scale <= 0) {
+    throw new Error('Export scale must be a positive finite number');
+  }
 }
 
 /**
- * Clones the live SVG into a clean, self-contained SVG string: strips interactive expanders,
- * resets pan/zoom transforms, sets an explicit `viewBox`, and inlines `blob:` portraits as `data:` URIs.
+ * Clones the live SVG into a clean, self-contained SVG string: strips interactive expanders
+ * and selection classes, resets pan/zoom transforms and transitions, sets an explicit `viewBox`,
+ * and inlines `blob:` portraits as `data:` URIs.
  */
 export async function serializeStandaloneSvg(
   svgEl: SVGSVGElement | null,
   chartSize: [number, number],
 ): Promise<string> {
   if (!svgEl) return '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
-  const clone = await inlineSvgBlobImages(svgEl);
-  // Strip interactive +/- expanders from exported SVG/PNG/PDF/print output
-  clone.querySelectorAll('g.expanders, g.expander').forEach((el) => el.remove());
-  clone.style.transform = '';
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+  const inlined = await inlineSvgBlobImages(svgEl);
   const [w, h] = chartSize;
   const width = Math.max(MIN_EXPORT_DIM, Math.ceil(w));
   const height = Math.max(MIN_EXPORT_DIM, Math.ceil(h));
-  clone.setAttribute('width', String(width));
-  clone.setAttribute('height', String(height));
-  clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  const clone = toStandaloneSvg(inlined, {
+    stripExpanders: true,
+    stripSelection: true,
+    width,
+    height,
+  });
   return new XMLSerializer().serializeToString(clone);
 }
 
@@ -43,12 +47,12 @@ export async function renderSvgToCanvas(
   chartSize: [number, number],
   scale = 2,
 ): Promise<HTMLCanvasElement> {
-  const safeScale = normalizeExportScale(scale);
+  assertValidScale(scale);
   const svgStr = await serializeStandaloneSvg(svgEl, chartSize);
   const [w, h] = chartSize;
   const width = Math.max(MIN_EXPORT_DIM, Math.ceil(w));
   const height = Math.max(MIN_EXPORT_DIM, Math.ceil(h));
-  const effectiveScale = Math.min(safeScale, 4096 / width, 4096 / height);
+  const effectiveScale = Math.min(scale, MAX_CANVAS_SIDE / width, MAX_CANVAS_SIDE / height);
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * effectiveScale));
   canvas.height = Math.max(1, Math.round(height * effectiveScale));
@@ -68,7 +72,7 @@ export async function renderSvgToCanvas(
         g.drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve();
       };
-      img.onerror = reject;
+      img.onerror = () => reject(new Error('Failed to load serialized SVG into Image'));
       img.src = url;
     });
   } finally {
@@ -85,12 +89,13 @@ export async function exportChart(
   locale = 'en',
   options?: ExportOptions,
 ): Promise<ExportResult> {
+  const scale = options?.scale ?? 2;
   if (format === 'svg') {
     const svg = await serializeStandaloneSvg(svgEl, chartSize);
     return { mimeType: 'image/svg+xml', data: svg, filename: 'topola-tree.svg' };
   }
   if (format === 'png') {
-    const scale = normalizeExportScale(options?.scale);
+    assertValidScale(scale);
     const canvas = await renderSvgToCanvas(svgEl, chartSize, scale);
     const blob = await new Promise<Blob>((res, rej) =>
       canvas.toBlob((b) => (b ? res(b) : rej(new Error('PNG export failed'))), 'image/png'),
@@ -98,7 +103,7 @@ export async function exportChart(
     return { mimeType: 'image/png', data: await blob.arrayBuffer(), filename: 'topola-tree.png' };
   }
   if (format === 'pdf') {
-    const scale = normalizeExportScale(options?.scale);
+    assertValidScale(scale);
     const canvas = await renderSvgToCanvas(svgEl, chartSize, scale);
     const imgData = canvas.toDataURL('image/png');
     const orientation = canvas.width >= canvas.height ? 'l' : 'p';
@@ -116,7 +121,7 @@ export async function exportChart(
   }
   if (format === 'print-html') {
     const svg = await serializeStandaloneSvg(svgEl, chartSize);
-    const lang = locale.startsWith('pl') ? 'pl' : 'en';
+    const lang = locale.toLowerCase().startsWith('pl') ? 'pl' : 'en';
     const title = escapeHtml(tr(locale).printTitle);
     return {
       mimeType: 'text/html',

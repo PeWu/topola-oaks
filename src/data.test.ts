@@ -355,4 +355,51 @@ describe('createDataStore', () => {
       ],
     });
   });
+
+  it('does not call getAll on lazy sources when rootPersonId is null', async () => {
+    const store = createDataStore();
+    const getAll = vi.fn();
+    const getAncestors = vi.fn();
+    const getDescendants = vi.fn();
+    const ctx = makeMockCtx({ isEager: false, getAll, getAncestors, getDescendants });
+
+    const res = await store.fetchData(ctx, {
+      rootPersonId: null,
+      selectedPersonId: null,
+      settings: DEFAULT_SETTINGS,
+    });
+
+    expect(res.resolvedRootId).toBeNull();
+    expect(getAll).not.toHaveBeenCalled();
+    expect(getAncestors).not.toHaveBeenCalled();
+    expect(getDescendants).not.toHaveBeenCalled();
+  });
+
+  it('falls back to mediaIds[0] when primaryMediaId is absent', async () => {
+    const store = createDataStore();
+    const getAll = vi.fn(async () => ({
+      format: 'simple' as const,
+      data: {
+        individuals: [makePerson('I1', { mediaIds: ['M_FALLBACK'] })],
+        families: [],
+      },
+      complete: true,
+    }));
+    const getMediaObjectUrl = vi.fn(async () => 'blob:fallback-m');
+    const ctx = makeMockCtx({ isEager: true, getAll, getMediaObjectUrl });
+
+    await store.fetchData(ctx, {
+      rootPersonId: 'I1',
+      selectedPersonId: null,
+      settings: DEFAULT_SETTINGS,
+    });
+    const loaded = await store.loadNeighborhoodMedia(ctx, {
+      rootPersonId: 'I1',
+      selectedPersonId: null,
+      settings: DEFAULT_SETTINGS,
+    });
+
+    expect(loaded).toBe(true);
+    expect(getMediaObjectUrl).toHaveBeenCalledWith('M_FALLBACK', expect.any(Object));
+  });
 });

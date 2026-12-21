@@ -15,7 +15,7 @@ import type {
 } from '@oaksjs/plugin';
 import { createMediaCache, isPartialSubgraph, type MediaCache } from '@oaksjs/plugin/helpers';
 import { createModelGraph, type ModelGraph } from 'topola/model';
-import { tr } from './i18n.js';
+import { clampGenerations, tr } from './i18n.js';
 import { simpleDataToTopolaModel } from './topola-adapter.js';
 
 export interface QueryParams {
@@ -391,8 +391,10 @@ export function createDataStore(): DataStore {
     if (signal?.aborted) return false;
     const cache = ensureMediaCache(ctx);
     const chartType = String(settings.chartType ?? 'hourglass');
-    const ancGens = chartType === 'descendants' ? 0 : Number(settings.ancestorGenerations ?? 4);
-    const descGens = chartType === 'ancestors' ? 0 : Number(settings.descendantGenerations ?? 4);
+    const ancGens =
+      chartType === 'descendants' ? 0 : clampGenerations(settings.ancestorGenerations);
+    const descGens =
+      chartType === 'ancestors' ? 0 : clampGenerations(settings.descendantGenerations);
     const visible = collectVisibleIndividuals(
       currentData,
       rootPersonId,
@@ -404,7 +406,7 @@ export function createDataStore(): DataStore {
     const pendingMediaIds: string[] = [];
     const seen = new Set<string>();
     for (const ind of visible) {
-      const mid = ind.primaryMediaId;
+      const mid = ind.primaryMediaId ?? ind.mediaIds[0];
       if (!mid || mediaUrls.has(mid) || cache.peek(mid) === null || seen.has(mid)) continue;
       seen.add(mid);
       pendingMediaIds.push(mid);
@@ -447,8 +449,8 @@ export function createDataStore(): DataStore {
     signal?: AbortSignal,
   ): Promise<{ graphChanged: boolean; resolvedRootId: string | null }> {
     const chartType = String(settings.chartType ?? 'hourglass');
-    const ancGens = Number(settings.ancestorGenerations ?? 4);
-    const descGens = Number(settings.descendantGenerations ?? 4);
+    const ancGens = clampGenerations(settings.ancestorGenerations);
+    const descGens = clampGenerations(settings.descendantGenerations);
     const queryOpts = signal ? { signal } : undefined;
 
     let dataChanged = false;
@@ -462,7 +464,17 @@ export function createDataStore(): DataStore {
       datasetComplete = !isPartialSubgraph(all, ctx.init.sourceInfo);
       loadedFullEagerDataset = true;
       dataChanged = true;
-    } else if (chartType === 'relatives' || !rootPersonId) {
+    } else if (!rootPersonId) {
+      // Never call getAll() on lazy/remote sources when no root person is selected
+      dataChanged =
+        currentData.individuals.length > 0 ||
+        currentData.families.length > 0 ||
+        currentGraph !== null;
+      setCurrentData({ individuals: [], families: [] });
+      currentGraph = null;
+      datasetComplete = true;
+      return { graphChanged: dataChanged, resolvedRootId: null };
+    } else if (chartType === 'relatives') {
       const all = await ctx.getAll(queryOpts);
       // Merge into existing cumulative data on lazy sources so previously loaded rootPersonId isn't discarded
       const mergedChanges = mergeIntoCurrentData([all.data]);

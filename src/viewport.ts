@@ -53,6 +53,8 @@ export interface ChartViewport {
   setPartialNotice(visible: boolean, locale: string): void;
   /** Shows a dismissible in-pane query error notice while keeping the existing chart interactive. */
   setErrorNotice(locale: string): void;
+  /** Resets the user-dismissed state of the notice banner so new errors or dataset notices display. */
+  resetNoticeDismissed(): void;
   /** Shows or hides the centered empty-state overlay. */
   renderEmpty(locale: string): void;
   /** Shows the centered empty-state overlay with a localized query error message. */
@@ -65,10 +67,7 @@ export interface ChartViewport {
   destroy(): void;
 }
 
-const TOPOLA_EXTRA_CSS = `[data-theme="dark"] #topola-chart .link {
-  stroke: #64748b;
-}
-#topola-chart .person-region.oaks-selected .frame {
+const TOPOLA_EXTRA_CSS = `#topola-chart .person-region.oaks-selected .frame {
   stroke: var(--oaks-accent) !important;
   stroke-width: 3px !important;
 }
@@ -107,12 +106,12 @@ export function createViewport(): ChartViewport {
       return;
     }
     const s = tr(locale);
-    inner.setNotice(s.partialNotice, s.dismissNotice);
+    inner.setNotice(s.partialNotice, s.dismissNotice, { tone: 'info' });
   }
 
   function setErrorNotice(locale: string) {
     const s = tr(locale);
-    inner.setNotice(s.loadError, s.dismissNotice);
+    inner.setNotice(s.loadError, s.dismissNotice, { tone: 'error' });
   }
 
   function renderEmpty(locale: string) {
@@ -158,6 +157,7 @@ export function createViewport(): ChartViewport {
     recenter: inner.recenter,
     setPartialNotice,
     setErrorNotice,
+    resetNoticeDismissed: inner.resetNoticeDismissed,
     renderEmpty,
     renderError,
     clearEmpty,

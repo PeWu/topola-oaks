@@ -29,8 +29,9 @@ export const I18N = {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     resetRoot: 'Show chart for this person',
-    chartAriaLabel: 'Topola family tree',
-    printTitle: 'Topola Family Tree',
+    selectedPerson: 'Selected person',
+    chartAriaLabel: 'Topola Tree Chart',
+    printTitle: 'Topola Tree Chart',
     partialNotice:
       'Showing nearby generations only (online source). Double-click a person to load more.',
     dismissNotice: 'Dismiss',
@@ -67,6 +68,7 @@ export const I18N = {
     zoomIn: 'Powiększ',
     zoomOut: 'Pomniejsz',
     resetRoot: 'Ustaw jako osobę główną',
+    selectedPerson: 'Wybrana osoba',
     chartAriaLabel: 'Drzewo rodzinne Topola',
     printTitle: 'Drzewo rodzinne Topola',
     partialNotice:
@@ -85,7 +87,14 @@ export type Strings = (typeof I18N)[keyof typeof I18N];
 
 /** Returns localized UI strings for the given BCP-47 locale tag. */
 export function tr(locale: string): Strings {
-  return locale.startsWith('pl') ? I18N.pl : I18N.en;
+  return locale.toLowerCase().startsWith('pl') ? I18N.pl : I18N.en;
+}
+
+/** Clamps a generation count setting to `[1, 8]` with a fallback of `4`. */
+export function clampGenerations(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 4;
+  return Math.min(8, Math.max(1, Math.round(n)));
 }
 
 /** Default plugin settings matching `buildSettingsSchema`. */

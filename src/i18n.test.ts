@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import manifest from '../manifest.json';
-import { buildSettingsSchema, DEFAULT_SETTINGS, I18N, tr } from './i18n.js';
+import { buildSettingsSchema, clampGenerations, DEFAULT_SETTINGS, I18N, tr } from './i18n.js';
 
 describe('i18n and manifest locale parity', () => {
   it('has matching locales between manifest.json and I18N', () => {
@@ -21,11 +21,20 @@ describe('i18n and manifest locale parity', () => {
     }
   });
 
-  it('resolves Polish for pl tags and falls back to English otherwise', () => {
+  it('resolves Polish case-insensitively for pl tags and falls back to English otherwise', () => {
     expect(tr('pl')).toBe(I18N.pl);
     expect(tr('pl-PL')).toBe(I18N.pl);
+    expect(tr('PL-pl')).toBe(I18N.pl);
     expect(tr('en')).toBe(I18N.en);
     expect(tr('de-DE')).toBe(I18N.en);
+  });
+
+  it('clamps generation counts to [1, 8] with fallback 4', () => {
+    expect(clampGenerations(undefined)).toBe(4);
+    expect(clampGenerations(Number.NaN)).toBe(4);
+    expect(clampGenerations(0)).toBe(1);
+    expect(clampGenerations(12)).toBe(8);
+    expect(clampGenerations(5.6)).toBe(6);
   });
 
   it('matches DEFAULT_SETTINGS keys and defaults in buildSettingsSchema', () => {
