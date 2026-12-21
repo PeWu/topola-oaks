@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.14] - 2026-12-21
+
+- Upgrade to `@oaksjs/plugin` 0.1.8 to restore person card single-click selection and double-click re-rooting in real browsers
+
 ## [0.1.13] - 2026-12-21
 
 - Add full dark-mode card styling, dark generation and sex color palettes, and legible light-paper exports for SVG, PNG, PDF, and printing
