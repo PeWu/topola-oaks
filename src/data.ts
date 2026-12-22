@@ -89,6 +89,8 @@ function collectVisibleIndividuals(
 
   // Ancestors + spouses/siblings around root
   if (rootPersonId && indById.has(rootPersonId)) {
+    // Output priority (including selection) must not prune either traversal.
+    const ancestors = new Set([rootPersonId]);
     let ancFrontier = [rootPersonId];
     for (let g = 0; g <= maxAnc && ancFrontier.length > 0; g++) {
       const next: string[] = [];
@@ -109,7 +111,8 @@ function collectVisibleIndividuals(
             for (const sib of fam.children) visit(sib);
           }
           for (const parId of [fam.husb, fam.wife]) {
-            if (parId && !visited.has(parId)) {
+            if (parId && !ancestors.has(parId)) {
+              ancestors.add(parId);
               visit(parId);
               next.push(parId);
             }
@@ -120,6 +123,7 @@ function collectVisibleIndividuals(
     }
 
     // Descendants + spouses around root
+    const descendants = new Set([rootPersonId]);
     let descFrontier = [rootPersonId];
     for (let g = 0; g < maxDesc && descFrontier.length > 0; g++) {
       const next: string[] = [];
@@ -132,7 +136,8 @@ function collectVisibleIndividuals(
           visit(fam.husb);
           visit(fam.wife);
           for (const chId of fam.children) {
-            if (!visited.has(chId)) {
+            if (!descendants.has(chId)) {
+              descendants.add(chId);
               visit(chId);
               next.push(chId);
             }
@@ -388,7 +393,7 @@ export function createDataStore(): DataStore {
     { rootPersonId, selectedPersonId, settings }: QueryParams,
     signal?: AbortSignal,
   ): Promise<boolean> {
-    if (signal?.aborted) return false;
+    if (signal?.aborted || settings.look === 'simple') return false;
     const cache = ensureMediaCache(ctx);
     const chartType = String(settings.chartType ?? 'hourglass');
     const ancGens =
@@ -460,6 +465,7 @@ export function createDataStore(): DataStore {
       dataChanged = false;
     } else if (ctx.init.sourceInfo.isEager) {
       const all = await ctx.getAll(queryOpts);
+      signal?.throwIfAborted();
       setCurrentData(all.data);
       datasetComplete = !isPartialSubgraph(all, ctx.init.sourceInfo);
       loadedFullEagerDataset = true;
@@ -476,6 +482,7 @@ export function createDataStore(): DataStore {
       return { graphChanged: dataChanged, resolvedRootId: null };
     } else if (chartType === 'relatives') {
       const all = await ctx.getAll(queryOpts);
+      signal?.throwIfAborted();
       // Merge into existing cumulative data on lazy sources so previously loaded rootPersonId isn't discarded
       const mergedChanges = mergeIntoCurrentData([all.data]);
       datasetComplete = !isPartialSubgraph(all, ctx.init.sourceInfo);
@@ -491,6 +498,7 @@ export function createDataStore(): DataStore {
         );
       }
       const results = await Promise.all(queries);
+      signal?.throwIfAborted();
       // Merge into existing cumulative data so previous nodes can glide smoothly into their new places
       const mergedChanges = mergeIntoCurrentData(results.map((r) => r.data));
       datasetComplete =

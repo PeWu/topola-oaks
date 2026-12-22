@@ -18,3 +18,9 @@ minimumReleaseAgeExclude:
   - '@oaksjs/plugin@0.1.8'
   - '@oaksjs/shell@0.2.4'
   - '@oaksjs/shell@0.2.5'
+  - '@oaksjs/plugin@0.1.9'
+  - '@oaksjs/shell@0.2.7'
+  - '@oaksjs/datasource@0.2.7'
+  - '@oaksjs/devtools@0.3.4'
+  - '@oaksjs/shell@0.2.6'
+  - topola@4.3.1

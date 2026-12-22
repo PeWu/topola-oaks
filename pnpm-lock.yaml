@@ -9,18 +9,18 @@ importers:
   .:
     dependencies:
       '@oaksjs/plugin':
-        specifier: ^0.1.8
-        version: 0.1.8
+        specifier: ^0.1.9
+        version: 0.1.9
       jspdf:
         specifier: ^4.2.0
         version: 4.2.1
       topola:
-        specifier: ^4.3.0
-        version: 4.3.0
+        specifier: ^4.3.1
+        version: 4.3.1
     devDependencies:
       '@oaksjs/devtools':
-        specifier: ^0.3.3
-        version: 0.3.3
+        specifier: ^0.3.4
+        version: 0.3.4
       jsdom:
         specifier: ^26.1.0
         version: 26.1.0
@@ -386,19 +386,19 @@ packages:
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
 
-  '@oaksjs/datasource@0.2.6':
-    resolution: {integrity: sha512-Jd9z7Ku6CC4K1nBY29OKZ/Wp5SpaYhsS9FCP1s1FmJZ7EpvGTA/Kbq42Gf6CYtpB/ebiVXd1Z+InSoPBTbhRAQ==}
+  '@oaksjs/datasource@0.2.7':
+    resolution: {integrity: sha512-hUs0pbxELIi1UZxWGJabpQV/2HZejYebixPLvR5KKhzyYMF8Y/kjdddFcWbmAYxjGe+o/CdIxK3j96PmOqbZfA==}
 
-  '@oaksjs/devtools@0.3.3':
-    resolution: {integrity: sha512-XAKzMNsTYWo/92aukLBdqwRkk6d4BB9hBX66un/xJ6sdFSKnx5n4LOgYHW2hxKctK8qExuR1a1rjp8aylL0HRw==}
+  '@oaksjs/devtools@0.3.4':
+    resolution: {integrity: sha512-nmoJAGQmUGVJZfMgbTWrFNolYPtuAp5LqOEjswKmPlOSW47XvDsu0RY5NTYMiiwIlYSAbQP1Iv+Y05FIooMyAw==}
     engines: {node: '>=20'}
     hasBin: true
 
-  '@oaksjs/plugin@0.1.8':
-    resolution: {integrity: sha512-J2o/zaM+oIq7A+Lup/mOjI8UmpSqM6ZBqTscrMayOcZnm4FITCqjz6fiDPL/e1BUkmdGxGDXhhpZd5xdLDc+hA==}
+  '@oaksjs/plugin@0.1.9':
+    resolution: {integrity: sha512-7VZnMqQPvsC/Q/4K9+HWpVMDYojpURXj0Rv/mtMfg8NN6m7Kpv7WQwHqAQTTTwmB47zyWLgw/ZlNH5tD5s4Ovg==}
 
-  '@oaksjs/shell@0.2.5':
-    resolution: {integrity: sha512-h6fsbfhdU3oQFHqV3lFS8icqu1I4obsW98zCZbMCioam3YyBjvIjpyMdEi/qyia0Ski8jPofjsaIcA+ybejShA==}
+  '@oaksjs/shell@0.2.7':
+    resolution: {integrity: sha512-cagzq1kEA+vGg2SsDFaS0yvPCfVoLU6rpWSySHJ9+vh61o1aZbRO8DJxwioZKTBHyN147NymVQxrJtXSrxUThg==}
 
   '@rollup/rollup-android-arm-eabi@4.71.1':
     resolution: {integrity: sha512-fjrqCsxCK3mDnavo+hryrEbNpQFq2OzxPdYRPbJMnZ6462VKyv2Y+z8fWh/CZq+ET/vFmluDCRn8qkxt3ZpPUQ==}
@@ -906,8 +906,8 @@ packages:
     resolution: {integrity: sha512-WMi/OQ2axVTf/ykqCQgXiIct+mSQDFdH2fkwhPwgEwvJ1kSzZRiinb0zF2Xb8u4+OqPChmyI6MEu4EezNJz+FQ==}
     hasBin: true
 
-  topola@4.3.0:
-    resolution: {integrity: sha512-Nd0Apri3CIyxAgdoq6dnBM6suR35WCMJEE9fRTwYP+8JtWajaSAkeQGvheC2IhsXMZYREcwsUTkY/GIm9gOO2Q==}
+  topola@4.3.1:
+    resolution: {integrity: sha512-QWzdr387wQCU5WsWiRNYIOJgEMQzzjzq2/kIGTEStoTC3/T3PhG6vxjE3SrZhgoamny2EVgoTHrAdzK1Z2/tww==}
     engines: {node: '>=20'}
 
   tough-cookie@5.1.2:
@@ -1234,24 +1234,24 @@ snapshots:
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
 
-  '@oaksjs/datasource@0.2.6':
+  '@oaksjs/datasource@0.2.7':
     dependencies:
-      '@oaksjs/plugin': 0.1.8
-      '@oaksjs/shell': 0.2.5
+      '@oaksjs/plugin': 0.1.9
+      '@oaksjs/shell': 0.2.7
       fflate: 0.8.4
 
-  '@oaksjs/devtools@0.3.3':
+  '@oaksjs/devtools@0.3.4':
     dependencies:
-      '@oaksjs/datasource': 0.2.6
-      '@oaksjs/plugin': 0.1.8
-      '@oaksjs/shell': 0.2.5
+      '@oaksjs/datasource': 0.2.7
+      '@oaksjs/plugin': 0.1.9
+      '@oaksjs/shell': 0.2.7
       esbuild: 0.25.12
 
-  '@oaksjs/plugin@0.1.8': {}
+  '@oaksjs/plugin@0.1.9': {}
 
-  '@oaksjs/shell@0.2.5':
+  '@oaksjs/shell@0.2.7':
     dependencies:
-      '@oaksjs/plugin': 0.1.8
+      '@oaksjs/plugin': 0.1.9
 
   '@rollup/rollup-android-arm-eabi@4.71.1':
     optional: true
@@ -1768,7 +1768,7 @@ snapshots:
     dependencies:
       tldts-core: 6.1.86
 
-  topola@4.3.0:
+  topola@4.3.1:
     dependencies:
       d3-selection: 3.0.1
       d3-transition: 3.0.2(d3-selection@3.0.1)

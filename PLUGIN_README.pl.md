@@ -2,7 +2,7 @@ Interaktywny wykres genealogiczny oparty na bibliotece **Topola**. Przeglądaj p
 
 ### Najważniejsze funkcje
 
-- **Interaktywna nawigacja:** Kliknij osobę, aby ją zaznaczyć; kliknij dwukrotnie (lub użyj paska wyboru), aby płynnie ustawić ją jako osobę główną wykresu.
+- **Interaktywna nawigacja:** Kliknij osobę lub naciśnij spację, aby ją zaznaczyć. Kliknij dwukrotnie, naciśnij Enter lub użyj paska wyboru, aby ustawić ją jako osobę główną.
 - **Wiele typów wykresów:** Przełączaj między widokami **Klepsydra**, **Przodkowie**, **Potomkowie** oraz **Wszyscy krewni** w ustawieniach wykresu.
 - **Elastyczne układy:** Wybieraj karty **Szczegółowe** lub **Kompaktowe** w orientacji **Poziomej** lub **Pionowej**.
 - **Eksport i druk:** Eksportuj gotowe do publikacji pliki **SVG**, **PNG**, **PDF** oraz układy do druku.

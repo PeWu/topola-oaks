@@ -5,6 +5,7 @@ import type { ChartConfig, LayoutResult } from 'topola/core';
 import type { TextBoxTheme } from 'topola/toolkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+let capped = false;
 const mockChartInstances: Array<{
   config: ChartConfig<TextBoxTheme>;
   update: ReturnType<typeof vi.fn>;
@@ -46,6 +47,7 @@ vi.mock('topola/core', async (importOriginal) => {
             },
           ],
           links: [],
+          problems: capped ? [{ code: 'NODE_LIMIT_REACHED' }] : [],
         } as unknown as LayoutResult;
         currentConfig.onLayout?.(layout, { animated });
       };
@@ -55,6 +57,7 @@ vi.mock('topola/core', async (importOriginal) => {
         },
         update: vi.fn((_state: unknown, updateOpts?: { animate?: boolean }) => {
           emitLayout(Boolean(updateOpts?.animate));
+          return { finished: Promise.resolve() };
         }),
         setConfig: vi.fn(
           (
@@ -103,6 +106,7 @@ const SAMPLE_DATA: SimpleData = {
 
 describe('topola-oaks protocol & lifecycle', () => {
   beforeEach(() => {
+    capped = false;
     mockChartInstances.length = 0;
     document.body.innerHTML = '<div id="app"></div>';
     document.documentElement.removeAttribute('data-theme');
@@ -122,6 +126,7 @@ describe('topola-oaks protocol & lifecycle', () => {
       locale: 'en',
       theme: 'light',
     });
+    await host.flush();
 
     expect(ready.supportedExports).toEqual(['svg', 'png', 'pdf', 'print-html']);
     expect(ready.settingsSchema.sections.length).toBe(2);
@@ -141,6 +146,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
 
     await host.init({ rootPersonId: 'I1', selectedPersonId: null });
+    await host.flush();
 
     await host.setSelectedPerson('I2');
     const pill = document.querySelector('.oaks-selection-pill') as HTMLElement | null;
@@ -166,6 +172,7 @@ describe('topola-oaks protocol & lifecycle', () => {
       rootPersonId: 'I1',
       settings: { chartType: 'ancestors', direction: 'right', ancestorGenerations: 6 },
     });
+    await host.flush();
     expect(mockChartInstances[0]!.config.direction).toBe('right');
     expect(mockChartInstances[0]!.config.maxAncestorGenerations).toBe(6);
 
@@ -185,13 +192,14 @@ describe('topola-oaks protocol & lifecycle', () => {
     const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
 
     await host.init({ rootPersonId: 'I1', locale: 'en', theme: 'light' });
+    await host.flush();
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
 
     await host.setTheme('dark');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 
     await host.setLocale('pl');
-    expect(host.settingsSchemas.length).toBeGreaterThanOrEqual(1);
+    await vi.waitFor(() => expect(host.settingsSchemas.length).toBeGreaterThanOrEqual(1));
     const lastSchema = host.settingsSchemas[host.settingsSchemas.length - 1]!;
     expect(lastSchema.sections[0]?.title).toBe('Układ wykresu');
     expect(mockChartInstances[0]!.setConfig).toHaveBeenCalled();
@@ -224,6 +232,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
 
     await host.init({ rootPersonId: 'I1' });
+    await host.flush();
     await host.setRootPerson('I2');
     await host.flush();
 
@@ -240,6 +249,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
 
     await host.init({ rootPersonId: null, selectedPersonId: null });
+    await host.flush();
 
     expect(mockChartInstances).toHaveLength(0);
     const emptyEl = document.querySelector('.oaks-empty') as HTMLElement | null;
@@ -257,6 +267,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
 
     await host.init({ rootPersonId: 'I1' });
+    await host.flush();
     expect(mockChartInstances).toHaveLength(1);
 
     plugin.destroy();
@@ -275,6 +286,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const initPlugin = createPlugin(createTopolaPluginCallbacks(), { port: initHost.port });
 
     const ready = await initHost.init({ rootPersonId: 'I1', locale: 'en' });
+    await initHost.flush();
     expect(ready.supportedExports).toEqual(['svg', 'png', 'pdf', 'print-html']);
     expect(initHost.fatalErrors).toEqual([]);
     const emptyEl = document.querySelector('.oaks-empty') as HTMLElement | null;
@@ -291,7 +303,7 @@ describe('topola-oaks protocol & lifecycle', () => {
       sourceInfo: { isEager: false },
       onGetAncestors: async () => {
         ancCalls += 1;
-        if (ancCalls > 1) {
+        if (ancCalls === 2 || ancCalls === 3) {
           throw new Error('Upstream timeout');
         }
         return { format: 'simple', data: SAMPLE_DATA, complete: false };
@@ -305,6 +317,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const updatePlugin = createPlugin(createTopolaPluginCallbacks(), { port: updateHost.port });
 
     await updateHost.init({ rootPersonId: 'I1', locale: 'en' });
+    await updateHost.flush();
     expect(mockChartInstances).toHaveLength(1);
 
     await updateHost.setRootPerson('I2');
@@ -316,6 +329,19 @@ describe('topola-oaks protocol & lifecycle', () => {
     expect(notice?.hidden).toBe(false);
     expect(notice?.textContent).toContain('Could not load genealogy data');
 
+    await updateHost.setSettings({});
+    expect(notice?.textContent).toContain('Could not load genealogy data');
+    await updateHost.setSettings({});
+    await vi.waitFor(() => expect(ancCalls).toBe(4));
+    await vi.waitFor(() => expect(mockChartInstances[0]!.setConfig).toHaveBeenCalled());
+    expect(
+      updateHost.queries.filter((q) => q.method === 'getAncestors').map((q) => q.params),
+    ).toMatchObject(['I1', 'I2', 'I2', 'I2'].map((personId) => ({ personId })));
+    expect(mockChartInstances[0]!.setConfig).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ startIndi: 'I2' }),
+      expect.anything(),
+    );
     updatePlugin.destroy();
     updateHost.close();
   });
@@ -328,6 +354,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
 
     await host.init({ rootPersonId: 'I1', selectedPersonId: null, locale: 'pl' });
+    await host.flush();
     const chart = mockChartInstances[0]!;
 
     // Verify localized labels & maxNodes cap
@@ -394,6 +421,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
 
     await host.init({ rootPersonId: 'I1', selectedPersonId: null, locale: 'en', theme: 'dark' });
+    await host.flush();
     const chart = mockChartInstances[0]!;
     expect(chart.config.theme?.boxFill).toBe('#1e293b');
     expect(chart.config.theme?.maxWidth).toBe(260);
@@ -433,6 +461,7 @@ describe('topola-oaks protocol & lifecycle', () => {
     const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
 
     await host.init({ rootPersonId: 'I1', locale: 'en' });
+    await host.flush();
     const emptyEl = document.querySelector('.oaks-empty') as HTMLElement | null;
     expect(emptyEl?.textContent).toContain('Could not load genealogy data');
 
@@ -441,5 +470,72 @@ describe('topola-oaks protocol & lifecycle', () => {
 
     plugin.destroy();
     host.close();
+  });
+
+  it('returns ready before a delayed query, blocks empty export, and supersedes the first root', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const host = createMockPluginHost({
+      sourceInfo: { isEager: false },
+      defaultData: SAMPLE_DATA,
+      onGetDescendants: async ({ personId }) => {
+        if (personId === 'I1') await gate;
+        return { format: 'simple', data: SAMPLE_DATA, complete: true };
+      },
+    });
+    const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
+    try {
+      await host.init({ rootPersonId: 'I1' });
+      expect(document.querySelector('.oaks-empty')?.textContent).toContain('Loading');
+      await expect(host.exportChart('svg')).rejects.toThrow('No chart');
+      await host.setLocale('pl');
+      expect(document.querySelector('.oaks-empty')?.textContent).toContain('Wczytywanie');
+      await host.setRootPerson('I2');
+      release();
+      await host.flush();
+      expect(host.cancelledRequestIds.length).toBeGreaterThan(0);
+      expect((await host.exportChart('svg')).mimeType).toBe('image/svg+xml');
+      await host.setRootPerson(null);
+      expect(document.querySelector('.person-region')).toBeNull();
+      expect(document.querySelector('.oaks-empty')?.textContent).toContain('Brak osób');
+      await host.setRootPerson('I1');
+      expect(
+        host.queries.filter((q) => q.method === 'getDescendants').map((q) => q.params),
+      ).toMatchObject(['I1', 'I2', 'I1'].map((personId) => ({ personId })));
+      expect(host.queries.some((q) => q.method === 'getAll')).toBe(false);
+      expect(host.fatalErrors).toEqual([]);
+    } finally {
+      release();
+      plugin.destroy();
+      host.close();
+    }
+  });
+  it('warns on capped layouts and exports a fresh static light chart', async () => {
+    const host = createMockPluginHost({ defaultData: SAMPLE_DATA });
+    const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
+    try {
+      capped = true;
+      await host.init({ rootPersonId: 'I1' });
+      await host.flush();
+      const notice = document.querySelector<HTMLElement>('.oaks-notice')!;
+      expect(notice.textContent).toContain('chart limit');
+      await host.setLocale('pl');
+      expect(notice.textContent).toContain('limitu wykresu');
+      const result = await host.exportChart('svg');
+      expect(result.data).toContain('limitu wykresu');
+      expect(mockChartInstances[1]!.update).toHaveBeenCalledWith(
+        expect.objectContaining({ startIndi: 'I1' }),
+        { animate: false },
+      );
+      expect(mockChartInstances[1]!.dispose).toHaveBeenCalledOnce();
+      capped = false;
+      await host.setRootPerson('I2');
+      expect(notice.hidden).toBe(true);
+    } finally {
+      plugin.destroy();
+      host.close();
+    }
   });
 });

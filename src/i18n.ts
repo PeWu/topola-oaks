@@ -35,6 +35,9 @@ export const I18N = {
     partialNotice:
       'Showing nearby generations only (online source). Double-click a person to load more.',
     dismissNotice: 'Dismiss',
+    loading: 'Loading family tree…',
+    chartLimit: 'Some branches were omitted at the chart limit. Reduce generations in settings.',
+    notReady: 'No chart is available to export.',
     empty: 'No people to display.',
     loadError: 'Could not load genealogy data. Try again or select another person.',
     expanderParents: 'Parents',
@@ -74,6 +77,10 @@ export const I18N = {
     partialNotice:
       'Pokazano tylko najbliższe pokolenia (źródło online). Kliknij dwukrotnie inną osobę, aby wczytać kolejne pokolenia.',
     dismissNotice: 'Zamknij',
+    loading: 'Wczytywanie drzewa…',
+    chartLimit:
+      'Pominięto część gałęzi z powodu limitu wykresu. Zmniejsz liczbę pokoleń w ustawieniach.',
+    notReady: 'Brak wykresu do wyeksportowania.',
     empty: 'Brak osób do wyświetlenia.',
     loadError:
       'Nie udało się wczytać danych genealogicznych. Spróbuj ponownie lub wybierz inną osobę.',

@@ -50,13 +50,13 @@ export interface ChartViewport {
   /** Smoothly recenters the viewport on the last root focus point. */
   recenter(options?: { animate?: boolean }): void;
   /** Shows or hides the partial-neighborhood notice banner for bounded remote sources. */
-  setPartialNotice(visible: boolean, locale: string): void;
+  setPartialNotice(visible: boolean, locale: string, limited: boolean): void;
   /** Shows a dismissible in-pane query error notice while keeping the existing chart interactive. */
   setErrorNotice(locale: string): void;
   /** Resets the user-dismissed state of the notice banner so new errors or dataset notices display. */
   resetNoticeDismissed(): void;
   /** Shows or hides the centered empty-state overlay. */
-  renderEmpty(locale: string): void;
+  renderEmpty(locale: string, message?: string): void;
   /** Shows the centered empty-state overlay with a localized query error message. */
   renderError(locale: string): void;
   /** Hides the empty-state overlay when a chart is rendered. */
@@ -100,13 +100,17 @@ export function createViewport(): ChartViewport {
     dragThresholdPx: 3,
   });
 
-  function setPartialNotice(visible: boolean, locale: string) {
-    if (!visible) {
+  function setPartialNotice(visible: boolean, locale: string, limited: boolean) {
+    if (!visible && !limited) {
       inner.setNotice(null);
       return;
     }
     const s = tr(locale);
-    inner.setNotice(s.partialNotice, s.dismissNotice, { tone: 'info' });
+    inner.setNotice(
+      [limited && s.chartLimit, visible && s.partialNotice].filter(Boolean).join(' '),
+      s.dismissNotice,
+      { tone: limited ? 'warn' : 'info' },
+    );
   }
 
   function setErrorNotice(locale: string) {
@@ -114,8 +118,8 @@ export function createViewport(): ChartViewport {
     inner.setNotice(s.loadError, s.dismissNotice, { tone: 'error' });
   }
 
-  function renderEmpty(locale: string) {
-    inner.showEmpty(tr(locale).empty);
+  function renderEmpty(locale: string, message?: string) {
+    inner.showEmpty(message ?? tr(locale).empty);
   }
 
   function renderError(locale: string) {

@@ -213,7 +213,7 @@ describe('createDataStore', () => {
     expect(getMediaObjectUrl).toHaveBeenCalledWith('M1', {
       maxWidth: 160,
       maxHeight: 160,
-      signal: ac.signal,
+      signal: expect.any(AbortSignal),
     });
 
     store.destroy();
@@ -402,4 +402,42 @@ describe('createDataStore', () => {
     expect(loaded).toBe(true);
     expect(getMediaObjectUrl).toHaveBeenCalledWith('M_FALLBACK', expect.any(Object));
   });
+  it.each(['A', 'C'])(
+    'loads portraits through selected B from %s, except on simple cards',
+    async (rootPersonId) => {
+      const store = createDataStore();
+      const ctx = makeMockCtx({
+        isEager: true,
+        getAll: async () => ({
+          format: 'simple',
+          complete: true,
+          data: {
+            individuals: [
+              makePerson('A', { fams: ['AB'], mediaIds: ['MA'] }),
+              makePerson('B', { famc: ['AB'], fams: ['BC'], mediaIds: ['MB'] }),
+              makePerson('C', { famc: ['BC'], mediaIds: ['MC'] }),
+            ],
+            families: [
+              { id: 'AB', husb: 'A', children: ['B'] },
+              { id: 'BC', husb: 'B', children: ['C'] },
+            ],
+          },
+        }),
+      });
+      const params = { rootPersonId, selectedPersonId: 'B', settings: DEFAULT_SETTINGS };
+      await store.fetchData(ctx, params);
+      await store.loadNeighborhoodMedia(ctx, {
+        ...params,
+        settings: { ...DEFAULT_SETTINGS, look: 'simple' },
+      });
+      expect(ctx.getMediaObjectUrl).not.toHaveBeenCalled();
+      await store.loadNeighborhoodMedia(ctx, params);
+      expect(vi.mocked(ctx.getMediaObjectUrl).mock.calls.map(([id]) => id)).toEqual([
+        'M' + rootPersonId,
+        'MB',
+        rootPersonId === 'A' ? 'MC' : 'MA',
+      ]);
+      store.destroy();
+    },
+  );
 });
