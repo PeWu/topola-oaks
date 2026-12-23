@@ -1,6 +1,6 @@
 {
   "name": "topola-oaks",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -18,9 +18,9 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@oaksjs/plugin": "^0.1.9",
+    "@oaksjs/plugin": "^0.1.10",
     "jspdf": "^4.2.0",
-    "topola": "^4.3.1"
+    "topola": "^4.4.0"
   },
   "devDependencies": {
     "@oaksjs/devtools": "^0.3.4",

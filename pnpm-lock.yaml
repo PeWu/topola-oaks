@@ -9,14 +9,14 @@ importers:
   .:
     dependencies:
       '@oaksjs/plugin':
-        specifier: ^0.1.9
-        version: 0.1.9
+        specifier: ^0.1.10
+        version: 0.1.10
       jspdf:
         specifier: ^4.2.0
         version: 4.2.1
       topola:
-        specifier: ^4.3.1
-        version: 4.3.1
+        specifier: ^4.4.0
+        version: 4.4.0
     devDependencies:
       '@oaksjs/devtools':
         specifier: ^0.3.4
@@ -394,8 +394,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@oaksjs/plugin@0.1.9':
-    resolution: {integrity: sha512-7VZnMqQPvsC/Q/4K9+HWpVMDYojpURXj0Rv/mtMfg8NN6m7Kpv7WQwHqAQTTTwmB47zyWLgw/ZlNH5tD5s4Ovg==}
+  '@oaksjs/plugin@0.1.10':
+    resolution: {integrity: sha512-B7wgT/TCLGwUjEfmnMBLxNhkky7czNdI4p9y0zyzBHsOAu2AdEODw8DtPNpT5g+Inn4hgvFhcNgZNp61vWqs7g==}
 
   '@oaksjs/shell@0.2.7':
     resolution: {integrity: sha512-cagzq1kEA+vGg2SsDFaS0yvPCfVoLU6rpWSySHJ9+vh61o1aZbRO8DJxwioZKTBHyN147NymVQxrJtXSrxUThg==}
@@ -906,8 +906,8 @@ packages:
     resolution: {integrity: sha512-WMi/OQ2axVTf/ykqCQgXiIct+mSQDFdH2fkwhPwgEwvJ1kSzZRiinb0zF2Xb8u4+OqPChmyI6MEu4EezNJz+FQ==}
     hasBin: true
 
-  topola@4.3.1:
-    resolution: {integrity: sha512-QWzdr387wQCU5WsWiRNYIOJgEMQzzjzq2/kIGTEStoTC3/T3PhG6vxjE3SrZhgoamny2EVgoTHrAdzK1Z2/tww==}
+  topola@4.4.0:
+    resolution: {integrity: sha512-jXHWchaEXmRFsOn4vKaheRL0k9IPbFLfK+Kj3JMl8ev7YIcf14Df41+Suh71LB/UzIRD70g+3BYpfRYkt0Ee7Q==}
     engines: {node: '>=20'}
 
   tough-cookie@5.1.2:
@@ -1236,22 +1236,22 @@ snapshots:
 
   '@oaksjs/datasource@0.2.7':
     dependencies:
-      '@oaksjs/plugin': 0.1.9
+      '@oaksjs/plugin': 0.1.10
       '@oaksjs/shell': 0.2.7
       fflate: 0.8.4
 
   '@oaksjs/devtools@0.3.4':
     dependencies:
       '@oaksjs/datasource': 0.2.7
-      '@oaksjs/plugin': 0.1.9
+      '@oaksjs/plugin': 0.1.10
       '@oaksjs/shell': 0.2.7
       esbuild: 0.25.12
 
-  '@oaksjs/plugin@0.1.9': {}
+  '@oaksjs/plugin@0.1.10': {}
 
   '@oaksjs/shell@0.2.7':
     dependencies:
-      '@oaksjs/plugin': 0.1.9
+      '@oaksjs/plugin': 0.1.10
 
   '@rollup/rollup-android-arm-eabi@4.71.1':
     optional: true
@@ -1768,7 +1768,7 @@ snapshots:
     dependencies:
       tldts-core: 6.1.86
 
-  topola@4.3.1:
+  topola@4.4.0:
     dependencies:
       d3-selection: 3.0.1
       d3-transition: 3.0.2(d3-selection@3.0.1)

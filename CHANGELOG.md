@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.16] - 2026-12-23
+
+- Switch the selected person card border from blue to a neutral high-contrast border with a soft halo using the shared OAKS selection theme tokens.
+- Remove the default browser focus border on mouse clicks while keeping keyboard focus outlines visible.
+- Upgrade to topola 4.4.0 and @oaksjs/plugin 0.1.10.
+
 ## [0.1.15] - 2026-12-22
 
 - Upgrade to topola 4.3.1, @oaksjs/plugin 0.1.9, and @oaksjs/devtools 0.3.4.

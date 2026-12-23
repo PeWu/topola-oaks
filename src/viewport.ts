@@ -68,8 +68,17 @@ export interface ChartViewport {
 }
 
 const TOPOLA_EXTRA_CSS = `#topola-chart .person-region.oaks-selected .frame {
-  stroke: var(--oaks-accent) !important;
-  stroke-width: 3px !important;
+  stroke: var(--oaks-selection, #0f172a) !important;
+  stroke-width: 3.5px !important;
+  filter: var(--oaks-selection-shadow, drop-shadow(0 0 4px rgba(15, 23, 42, 0.48)));
+}
+[data-theme="dark"] #topola-chart .person-region.oaks-selected .frame {
+  stroke: var(--oaks-selection, #f8fafc) !important;
+  filter: var(--oaks-selection-shadow, drop-shadow(0 0 5px rgba(248, 250, 252, 0.55)));
+}
+#topola-chart .person-region:focus:not(:focus-visible),
+#topola-chart .expander:focus:not(:focus-visible) {
+  outline: none;
 }
 #topola-chart .person-region:focus-visible,
 #topola-chart .expander:focus-visible {
