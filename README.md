@@ -8,7 +8,7 @@ Interactive genealogy tree chart plugin for [OAKS v1](https://github.com/PeWu/oa
 
 Load this plugin in any OAKS v1 shell using its versioned manifest URL:
 
-- **Latest release (v0.1.14) manifest:** https://pewu.github.io/topola-oaks/v0.1.15/manifest.json
+- **Latest release (v0.1.16) manifest:** https://pewu.github.io/topola-oaks/v0.1.16/manifest.json
 
 ## Features
 
