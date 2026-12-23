@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.18] - 2026-12-23
+
+- Keep the current zoom level and pan position when toggling card style, person IDs, sex badges, or occupations by rebuilding the chart in place without re-fetching data, and load portraits when switching from compact to detailed cards.
+
 ## [0.1.17] - 2026-12-23
 
 - Keep the current zoom level and pan position when switching the color scheme by updating Topola style schemes in place without re-fetching or re-laying out the chart.

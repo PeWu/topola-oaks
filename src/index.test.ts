@@ -590,4 +590,70 @@ describe('topola-oaks protocol & lifecycle', () => {
       host.close();
     }
   });
+
+  it('rebuilds config without resetting zoom or re-fetching on card appearance option changes', async () => {
+    const dataWithMedia: SimpleData = {
+      ...SAMPLE_DATA,
+      individuals: SAMPLE_DATA.individuals.map((ind) =>
+        ind.id === 'I1' ? { ...ind, mediaIds: ['M1'], primaryMediaId: 'M1' } : ind,
+      ),
+    };
+    const host = createMockPluginHost({
+      sourceInfo: { isEager: false },
+      defaultData: dataWithMedia,
+    });
+    const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
+    try {
+      await host.init({
+        rootPersonId: 'I1',
+        locale: 'en',
+        theme: 'dark',
+        settings: { look: 'simple' },
+      });
+      await host.flush();
+      const chart = mockChartInstances[0]!;
+      const svg = document.getElementById('topola-chart') as unknown as SVGSVGElement;
+      const zoomInBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')!;
+      zoomInBtn.click();
+      const zoomedTransform = svg.style.transform;
+
+      const dataQueriesCount = () =>
+        host.queries.filter(
+          (q) =>
+            q.method === 'getAncestors' || q.method === 'getDescendants' || q.method === 'getAll',
+        ).length;
+      const queriesBefore = dataQueriesCount();
+
+      // Switch look: simple -> detailed (must rebuild with detailed theme and preserve zoom)
+      await host.setSettings({ look: 'detailed' });
+      await host.flush();
+      expect(chart.setConfig).toHaveBeenCalledTimes(1);
+      expect(chart.config.theme?.boxFill).toBe('#1e293b');
+      expect(dataQueriesCount()).toBe(queriesBefore);
+      expect(svg.style.transform).toBe(zoomedTransform);
+
+      // Toggle showIds, showSex, showOccupations without resetting zoom or re-fetching
+      await host.setSettings({
+        look: 'detailed',
+        showIds: true,
+        showSex: false,
+        showOccupations: true,
+        colorScheme: 'sex',
+      });
+      await host.flush();
+      expect(chart.setConfig).toHaveBeenCalledTimes(2);
+      expect(chart.config.schemes?.map((s) => s.id)).toEqual(['sex', 'oaks-selection']);
+      expect(dataQueriesCount()).toBe(queriesBefore);
+      expect(svg.style.transform).toBe(zoomedTransform);
+
+      // Structural option (direction) still triggers a full load/refit
+      await host.setSettings({ direction: 'right' });
+      await host.flush();
+      expect(dataQueriesCount()).toBeGreaterThan(queriesBefore);
+      expect(svg.style.transform).not.toBe(zoomedTransform);
+    } finally {
+      plugin.destroy();
+      host.close();
+    }
+  });
 });

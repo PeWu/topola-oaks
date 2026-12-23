@@ -58,14 +58,38 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type LayoutResetMode = 'fit' | 'focus' | 'compensate';
 
-/** Returns `true` when `next` differs from `prev` solely in `colorScheme`. */
-function isColorSchemeOnlyChange(prev: SettingsValues, next: SettingsValues): boolean {
+const APPEARANCE_SETTING_KEYS = new Set([
+  'colorScheme',
+  'look',
+  'showIds',
+  'showSex',
+  'showOccupations',
+]);
+
+/**
+ * Classifies whether a settings update affects only `colorScheme` (zero-relayout),
+ * only card appearance/detail options (relayout without refetch or zoom reset),
+ * or layout/data options (or no change, preserving retry/refresh semantics).
+ */
+function classifySettingsChange(
+  prev: SettingsValues,
+  next: SettingsValues,
+): 'colorScheme' | 'appearance' | 'full' {
+  let colorSchemeChanged = false;
+  let otherAppearanceChanged = false;
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    if (key !== 'colorScheme' && prev[key] !== next[key]) {
-      return false;
+    if (prev[key] === next[key]) continue;
+    if (key === 'colorScheme') {
+      colorSchemeChanged = true;
+    } else if (APPEARANCE_SETTING_KEYS.has(key)) {
+      otherAppearanceChanged = true;
+    } else {
+      return 'full';
     }
   }
-  return prev.colorScheme !== next.colorScheme;
+  if (otherAppearanceChanged) return 'appearance';
+  if (colorSchemeChanged) return 'colorScheme';
+  return 'full';
 }
 
 /** Computes the exact SVG center of the root person's card, falling back to `layout.origin`. */
@@ -618,7 +642,8 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
       const prevSettings = requestedSettings;
       const merged = mergeSettings(DEFAULT_SETTINGS, nextSettings);
       requestedSettings = merged;
-      if (isColorSchemeOnlyChange(prevSettings, merged)) {
+      const changeKind = classifySettingsChange(prevSettings, merged);
+      if (changeKind !== 'full') {
         if (loading) return;
         const graph = dataStore.getGraph();
         if (
@@ -630,7 +655,14 @@ export function createTopolaPluginCallbacks(): OaksPluginCallbacks<'simple'> {
           graph
         ) {
           settings = merged;
-          chartInstance.patchConfig({ schemes: buildSchemes(graph) });
+          if (changeKind === 'colorScheme') {
+            chartInstance.patchConfig({ schemes: buildSchemes(graph) });
+          } else {
+            drawChart({ animate: true, rebuildConfig: true, resetPosition: 'compensate' });
+            if (prevSettings.look === 'simple' && merged.look !== 'simple') {
+              scheduleBackgroundMedia(ctx, renderController.begin());
+            }
+          }
           return;
         }
       }
