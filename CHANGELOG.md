@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.17] - 2026-12-23
+
+- Keep the current zoom level and pan position when switching the color scheme by updating Topola style schemes in place without re-fetching or re-laying out the chart.
+
 ## [0.1.16] - 2026-12-23
 
 - Switch the selected person card border from blue to a neutral high-contrast border with a soft halo using the shared OAKS selection theme tokens.

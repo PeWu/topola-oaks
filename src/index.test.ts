@@ -538,4 +538,56 @@ describe('topola-oaks protocol & lifecycle', () => {
       host.close();
     }
   });
+
+  it('patches schemes in place on colorScheme-only changes without resetting zoom or re-fetching', async () => {
+    const host = createMockPluginHost({
+      sourceInfo: { isEager: false },
+      defaultData: SAMPLE_DATA,
+    });
+    const plugin = createPlugin(createTopolaPluginCallbacks(), { port: host.port });
+    try {
+      await host.init({ rootPersonId: 'I1', selectedPersonId: 'I2', locale: 'en' });
+      await host.flush();
+      const chart = mockChartInstances[0]!;
+      const svg = document.getElementById('topola-chart') as unknown as SVGSVGElement;
+      const initialTransform = svg.style.transform;
+
+      // Zoom in manually and record the resulting transform
+      const zoomInBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]');
+      expect(zoomInBtn).not.toBeNull();
+      zoomInBtn!.click();
+      const zoomedTransform = svg.style.transform;
+      expect(zoomedTransform).not.toBe(initialTransform);
+
+      const queriesBefore = host.queries.length;
+      const setConfigBefore = chart.setConfig.mock.calls.length;
+      const updateBefore = chart.update.mock.calls.length;
+
+      await host.setSettings({ colorScheme: 'sex' });
+      await host.flush();
+
+      expect(chart.patchConfig).toHaveBeenCalledTimes(1);
+      expect(chart.config.schemes?.map((s) => s.id)).toEqual(['sex', 'oaks-selection']);
+      expect(chart.setConfig).toHaveBeenCalledTimes(setConfigBefore);
+      expect(chart.update).toHaveBeenCalledTimes(updateBefore);
+      expect(host.queries.length).toBe(queriesBefore);
+      expect(svg.style.transform).toBe(zoomedTransform);
+
+      await host.setSettings({ colorScheme: 'none' });
+      await host.flush();
+
+      expect(chart.patchConfig).toHaveBeenCalledTimes(2);
+      expect(chart.config.schemes?.map((s) => s.id)).toEqual(['oaks-selection']);
+      expect(chart.setConfig).toHaveBeenCalledTimes(setConfigBefore);
+      expect(host.queries.length).toBe(queriesBefore);
+      expect(svg.style.transform).toBe(zoomedTransform);
+
+      // Exports reflect the updated color scheme
+      await host.exportChart('svg');
+      expect(mockChartInstances[1]!.config.schemes).toEqual([]);
+    } finally {
+      plugin.destroy();
+      host.close();
+    }
+  });
 });
