@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.19] - 2026-12-27
+
+- Add translations for Bulgarian, Czech, German, Spanish, Finnish, French, Hungarian, Italian, Dutch, Portuguese, Russian, Swedish, and Ukrainian across the chart interface, print exports, manifest metadata, and plugin descriptions.
+
 ## [0.1.18] - 2026-12-23
 
 - Keep the current zoom level and pan position when toggling card style, person IDs, sex badges, or occupations by rebuilding the chart in place without re-fetching data, and load portraits when switching from compact to detailed cards.

@@ -6,7 +6,7 @@ import type { ExportFormat, ExportOptions, ExportResult } from '@oaksjs/plugin';
 import { escapeHtml, inlineSvgBlobImages } from '@oaksjs/plugin/helpers';
 import { jsPDF } from 'jspdf';
 import { toStandaloneSvg } from 'topola/core';
-import { tr } from './i18n.js';
+import { resolveLocale, tr } from './i18n.js';
 
 const MIN_EXPORT_DIM = 100;
 const MAX_CANVAS_SIDE = 4096;
@@ -121,7 +121,7 @@ export async function exportChart(
   }
   if (format === 'print-html') {
     const svg = await serializeStandaloneSvg(svgEl, chartSize);
-    const lang = locale.toLowerCase().startsWith('pl') ? 'pl' : 'en';
+    const lang = resolveLocale(locale);
     const title = escapeHtml(tr(locale).printTitle);
     return {
       mimeType: 'text/html',
