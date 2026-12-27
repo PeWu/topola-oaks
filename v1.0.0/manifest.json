@@ -1,0 +1,108 @@
+{
+  "id": "topola-oaks",
+  "title": "Topola Tree Chart",
+  "description": "Interactive family tree visualization powered by Topola: hourglass, ancestor, descendant, and relatives charts with SVG, PNG, PDF, and print exports.",
+  "locales": {
+    "bg": {
+      "title": "Родословно дърво Topola",
+      "description": "Интерактивна визуализация на родословно дърво с Topola: диаграми тип пясъчен часовник, предци, потомци и всички роднини с експорт в SVG, PNG, PDF и за печат.",
+      "readme": "Интерактивна родословна диаграма, задвижвана от **Topola**. Разглеждайте предци, потомци, дървета тип пясъчен часовник и всички роднини с плавни анимирани преходи, сгъваеми клонове и портрети.\n\n### Основни акценти\n\n- **Различни типове диаграми:** Превключвайте между **Пясъчен часовник**, **Предци**, **Потомци** и **Всички роднини** в настройките на диаграмата.\n- **Гъвкави оформления:** Избирайте **Подробен** или **Компактен** стил на картите в **Хоризонтална** или **Вертикална** ориентация.\n- **Експорт и печат:** Експортирайте готови за публикуване файлове **SVG**, **PNG**, **PDF** и оформления за печат."
+    },
+    "cs": {
+      "title": "Rodokmen Topola",
+      "description": "Interaktivní vizualizace rodokmenu založená na knihovně Topola: grafy přesýpacích hodin, předků, potomků a všech příbuzných s exportem do SVG, PNG, PDF a pro tisk.",
+      "readme": "Interaktivní genealogický graf poháněný knihovnou **Topola**. Prozkoumávejte předky, potomky, stromy přesýpacích hodin i širší příbuzenstvo s plynulými animovanými přechody, sbalitelnými větvemi a portréty.\n\n### Hlavní funkce\n\n- **Více typů grafů:** Přepínejte mezi zobrazeními **Přesýpací hodiny**, **Předci**, **Potomci** a **Všichni příbuzní** v nastavení grafu.\n- **Flexibilní rozvržení:** Zvolte **Podrobný** nebo **Kompaktní** styl karet s orientací **Vodorovná** nebo **Svislá**.\n- **Export a tisk:** Exportujte soubory **SVG**, **PNG**, **PDF** připravené k publikaci a rozvržení pro tisk."
+    },
+    "de": {
+      "title": "Topola-Stammbaumdiagramm",
+      "description": "Interaktive Stammbaum-Visualisierung auf Basis von Topola: Sanduhr-, Vorfahren-, Nachfahren- und Verwandtendiagramme mit SVG-, PNG-, PDF- und Druckexport.",
+      "readme": "Interaktives Genealogiediagramm auf Basis von **Topola**. Erkunden Sie Vorfahren, Nachfahren, Sanduhrbäume und entferntere Verwandte mit flüssigen animierten Übergängen, einklappbaren Zweigen und Porträts.\n\n### Highlights\n\n- **Mehrere Diagrammtypen:** Wechseln Sie in den Diagrammeinstellungen zwischen **Sanduhr**, **Vorfahren**, **Nachfahren** und **Alle Verwandten**.\n- **Flexible Layouts:** Wählen Sie den Kartenstil **Ausführlich** oder **Kompakt** mit der Ausrichtung **Horizontal** oder **Vertikal**.\n- **Export & Druck:** Exportiert druckreife **SVG**-, **PNG**- und **PDF**-Dateien sowie Drucklayouts."
+    },
+    "es": {
+      "title": "Árbol genealógico Topola",
+      "description": "Visualización interactiva de árbol genealógico impulsada por Topola: gráficos de reloj de arena, antepasados, descendientes y parientes con exportación a SVG, PNG, PDF e impresión.",
+      "readme": "Gráfico genealógico interactivo impulsado por **Topola**. Explora antepasados, descendientes, árboles de reloj de arena y parientes lejanos con transiciones animadas suaves, ramas plegables y retratos.\n\n### Destacados\n\n- **Múltiples tipos de gráficos:** Cambia entre **Reloj de arena**, **Antepasados**, **Descendientes** y **Todos los parientes** desde la configuración del gráfico.\n- **Diseños flexibles:** Elige tarjetas en estilo **Detallado** o **Compacto** con orientación **Horizontal** o **Vertical**.\n- **Exportación e impresión:** Exporta archivos **SVG**, **PNG** y **PDF** listos para publicar, además de diseños para impresión."
+    },
+    "fi": {
+      "title": "Topola-sukupuukaavio",
+      "description": "Interaktiivinen sukupuun visualisointi Topola-kirjastolla: tiimalasi-, esivanhempi-, jälkeläis- ja sukulaiskaaviot sekä SVG-, PNG-, PDF- ja tulostusvienti.",
+      "readme": "Interaktiivinen sukupuukaavio, jonka voimanlähteenä on **Topola**. Tutki esivanhempia, jälkeläisiä, tiimalasipuita ja laajempaa sukua sulavin animoiduin siirtymin, supistettavin haaroin ja muotokuvin.\n\n### Kohokohdat\n\n- **Useita kaaviotyyppejä:** Vaihda kaavion asetuksista näkymien **Tiimalasi**, **Esivanhemmat**, **Jälkeläiset** ja **Kaikki sukulaiset** välillä.\n- **Joustavat asettelut:** Valitse korttityyliksi **Yksityiskohtainen** tai **Tiivis** sekä suunnaksi **Vaaka** tai **Pysty**.\n- **Vienti ja tulostus:** Vie julkaisuvalmiita **SVG**-, **PNG**- ja **PDF**-tiedostoja sekä tulostusasetteluja."
+    },
+    "fr": {
+      "title": "Arbre généalogique Topola",
+      "description": "Visualisation interactive d’arbre généalogique propulsée par Topola : graphiques en sablier, ancêtres, descendants et parents avec export SVG, PNG, PDF et impression.",
+      "readme": "Graphique généalogique interactif propulsé par **Topola**. Explorez les ancêtres, les descendants, les arbres en sablier et la famille élargie avec des transitions animées fluides, des branches repliables et des portraits.\n\n### Points forts\n\n- **Plusieurs types de graphiques :** Basculez entre **Sablier**, **Ancêtres**, **Descendants** et **Tous les parents** depuis les paramètres du graphique.\n- **Mises en page flexibles :** Choisissez le style de fiches **Détaillé** ou **Compact** en orientation **Horizontale** ou **Verticale**.\n- **Export et impression :** Exportez des fichiers **SVG**, **PNG** et **PDF** prêts à être publiés ainsi que des mises en page imprimables."
+    },
+    "hu": {
+      "title": "Topola családfa-diagram",
+      "description": "Interaktív családfa-megjelenítés a Topola segítségével: homokóra-, ős-, leszármazott- és rokondiagramok SVG-, PNG-, PDF- és nyomtatási exporttal.",
+      "readme": "Interaktív családfa-diagram a **Topola** segítségével. Fedezze fel az ősöket, leszármazottakat, homokórafákat és távolabbi rokonokat gördülékeny animált átmenetekkel, összecsukható ágakkal és portrékkal.\n\n### Főbb jellemzők\n\n- **Többféle diagramtípus:** Váltson a **Homokóra**, **Ősök**, **Leszármazottak** és **Összes rokon** nézetek között a diagram beállításaiban.\n- **Rugalmas elrendezések:** Válasszon **Részletes** vagy **Kompakt** kártyastílust **Vízszintes** vagy **Függőleges** tájolással.\n- **Exportálás és nyomtatás:** Exportáljon kiadásra kész **SVG**, **PNG** és **PDF** fájlokat, valamint nyomtatható elrendezéseket."
+    },
+    "it": {
+      "title": "Albero genealogico Topola",
+      "description": "Visualizzazione interattiva dell’albero genealogico basata su Topola: grafici a clessidra, antenati, discendenti e parenti con esportazione SVG, PNG, PDF e stampa.",
+      "readme": "Grafico genealogico interattivo basato su **Topola**. Esplora antenati, discendenti, alberi a clessidra e parenti estesi con transizioni animate fluide, rami comprimibili e ritratti.\n\n### In evidenza\n\n- **Più tipi di grafico:** Passa tra **Clessidra**, **Antenati**, **Discendenti** e **Tutti i parenti** nelle impostazioni del grafico.\n- **Layout flessibili:** Scegli lo stile scheda **Dettagliato** o **Compatto** con orientamento **Orizzontale** o **Verticale**.\n- **Esportazione e stampa:** Esporta file **SVG**, **PNG** e **PDF** pronti per la pubblicazione e layout di stampa."
+    },
+    "nl": {
+      "title": "Topola-stamboomdiagram",
+      "description": "Interactieve stamboomvisualisatie op basis van Topola: zandloper-, voorouder-, nakomelingen- en verwantendiagrammen met SVG-, PNG-, PDF- en afdrukexport.",
+      "readme": "Interactief genealogisch diagram op basis van **Topola**. Verken voorouders, nakomelingen, zandloperbomen en verdere verwanten met vloeiende geanimeerde overgangen, inklapbare takken en portretten.\n\n### Hoogtepunten\n\n- **Meerdere diagramtypen:** Schakel in de diagraminstellingen tussen **Zandloper**, **Voorouders**, **Nakomelingen** en **Alle verwanten**.\n- **Flexibele indelingen:** Kies de kaartstijl **Gedetailleerd** of **Compact** in de richting **Horizontaal** of **Verticaal**.\n- **Exporteren en afdrukken:** Exporteer publicatieklare **SVG**-, **PNG**- en **PDF**-bestanden en afdrukindelingen."
+    },
+    "pl": {
+      "title": "Drzewo rodzinne Topola",
+      "description": "Interaktywna wizualizacja drzewa rodzinnego oparta na Topoli: wykres klepsydrowy oraz wykresy przodków, potomków i krewnych z eksportem do SVG, PNG i PDF oraz obsługą drukowania.",
+      "readme": "Interaktywny wykres genealogiczny oparty na bibliotece **Topola**. Przeglądaj przodków, potomków, drzewa klepsydrowe oraz wszystkich krewnych z płynnymi animacjami, zwijanymi gałęziami i portretami.\n\n### Najważniejsze funkcje\n\n- **Wiele typów wykresów:** Przełączaj między widokami **Klepsydra**, **Przodkowie**, **Potomkowie** oraz **Wszyscy krewni** w ustawieniach wykresu.\n- **Elastyczne układy:** Wybieraj karty **Szczegółowe** lub **Kompaktowe** w orientacji **Poziomej** lub **Pionowej**.\n- **Eksport i druk:** Eksportuj gotowe do publikacji pliki **SVG**, **PNG**, **PDF** oraz układy do druku."
+    },
+    "pt": {
+      "title": "Árvore genealógica Topola",
+      "description": "Visualização interativa de árvore genealógica com tecnologia Topola: gráficos de ampulheta, antepassados, descendentes e parentes com exportação para SVG, PNG, PDF e impressão.",
+      "readme": "Gráfico genealógico interativo com tecnologia **Topola**. Explore antepassados, descendentes, árvores em ampulheta e parentes distantes com transições animadas suaves, ramos recolhíveis e retratos.\n\n### Destaques\n\n- **Vários tipos de gráfico:** Alterne entre **Ampulheta**, **Antepassados**, **Descendentes** e **Todos os parentes** nas configurações do gráfico.\n- **Layouts flexíveis:** Escolha o estilo de cartão **Detalhado** ou **Compacto** na orientação **Horizontal** ou **Vertical**.\n- **Exportação e impressão:** Exporte arquivos **SVG**, **PNG** e **PDF** prontos para publicação, além de layouts para impressão."
+    },
+    "ru": {
+      "title": "Семейное древо Topola",
+      "description": "Интерактивная визуализация семейного древа на базе Topola: диаграммы «песочные часы», предков, потомков и всех родственников с экспортом в SVG, PNG, PDF и для печати.",
+      "readme": "Интерактивная генеалогическая диаграмма на базе **Topola**. Изучайте предков, потомков, деревья «песочные часы» и дальних родственников с плавными анимированными переходами, сворачиваемыми ветвями и портретами.\n\n### Основные возможности\n\n- **Несколько типов диаграмм:** Переключайтесь между режимами **Песочные часы**, **Предки**, **Потомки** и **Все родственники** в настройках диаграммы.\n- **Гибкие макеты:** Выбирайте **Подробный** или **Компактный** стиль карточек с ориентацией **Горизонтальная** или **Вертикальная**.\n- **Экспорт и печать:** Экспортируйте готовые к публикации файлы **SVG**, **PNG**, **PDF** и макеты для печати."
+    },
+    "sv": {
+      "title": "Topola släktträd",
+      "description": "Interaktiv släktträdsvisualisering driven av Topola: timglas-, an-, ättlings- och släktdiagram med export till SVG, PNG, PDF och utskrift.",
+      "readme": "Interaktivt släktträdsdiagram drivet av **Topola**. Utforska anor, ättlingar, timglasträd och övriga släktingar med mjuka animerade övergångar, hopfällbara grenar och porträtt.\n\n### Höjdpunkter\n\n- **Flera diagramtyper:** Växla mellan **Timglas**, **Anor**, **Ättlingar** och **Alla släktingar** i diagraminställningarna.\n- **Flexibla layouter:** Välj kortstilen **Detaljerad** eller **Kompakt** i riktningen **Horisontell** eller **Vertikal**.\n- **Export och utskrift:** Exportera publiceringsklara **SVG**-, **PNG**- och **PDF**-filer samt utskriftslayouter."
+    },
+    "uk": {
+      "title": "Родовідне дерево Topola",
+      "description": "Інтерактивна візуалізація родовідного дерева на основі Topola: діаграми «пісочний годинник», предків, нащадків і всіх родичів з експортом у SVG, PNG, PDF та для друку.",
+      "readme": "Інтерактивна генеалогічна діаграма на основі **Topola**. Досліджуйте предків, нащадків, дерева «пісочний годинник» і всіх родичів із плавними анімованими переходами, згортаними гілками та портретами.\n\n### Основні можливості\n\n- **Кілька типів діаграм:** Перемикайтеся між режимами **Пісочний годинник**, **Предки**, **Нащадки** та **Усі родичі** в налаштуваннях діаграми.\n- **Гнучкі макети:** Обирайте **Детальний** або **Компактний** стиль карток з орієнтацією **Горизонтальна** або **Вертикальна**.\n- **Експорт і друк:** Експортуйте готові до публікації файли **SVG**, **PNG**, **PDF** та макети для друку."
+    }
+  },
+  "author": "Przemek Wiech",
+  "homepageUrl": "https://github.com/PeWu/topola-oaks",
+  "protocolVersion": "1",
+  "networkAccess": [],
+  "supportedFormats": [
+    "simple"
+  ],
+  "capabilities": {
+    "queries": [
+      "getAncestors",
+      "getDescendants",
+      "getAll"
+    ],
+    "requiresCompleteDataset": false
+  },
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "repositoryUrl": "https://github.com/PeWu/topola-oaks",
+  "readme": "Interactive genealogy chart powered by **Topola**. Explore ancestors, descendants, hourglass trees, and extended relatives with smooth animated transitions, collapsible branches, and portrait avatars.\n\n### Highlights\n\n- **Multiple chart types:** Switch between **Hourglass**, **Ancestors**, **Descendants**, and **All relatives** from chart settings.\n- **Flexible layouts:** Choose **Detailed** or **Compact** cards in **Horizontal** or **Vertical** orientation.\n- **Export & print:** Exports publication-ready **SVG**, **PNG**, **PDF**, and print layouts.",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-27",
+      "changes": [
+        "Initial stable 1.0.0 release targeting `@oaksjs/plugin` 1.0.0 (pre-1.0.0 history is preserved in git)."
+      ]
+    }
+  ],
+  "releaseDate": "2026-12-27",
+  "bundleUrl": "https://pewu.github.io/topola-oaks/v1.0.0/plugin.js",
+  "sha256": "5d5363bffcfa974ad7ba9ef2ef7e8dbceeff83a0462689e5098bc95ab37fb7e9"
+}
