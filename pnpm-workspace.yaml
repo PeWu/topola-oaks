@@ -5,26 +5,10 @@ minimumReleaseAgeExclude:
   - topola@4.0.0
   - topola@4.2.0
   - topola@4.3.0
-  - '@oaksjs/datasource@0.2.5'
-  - '@oaksjs/datasource@0.2.6'
-  - '@oaksjs/devtools@0.3.0'
-  - '@oaksjs/devtools@0.3.1'
-  - '@oaksjs/devtools@0.3.2'
-  - '@oaksjs/devtools@0.3.3'
-  - '@oaksjs/plugin@0.1.4'
-  - '@oaksjs/plugin@0.1.5'
-  - '@oaksjs/plugin@0.1.6'
-  - '@oaksjs/plugin@0.1.7'
-  - '@oaksjs/plugin@0.1.8'
-  - '@oaksjs/shell@0.2.4'
-  - '@oaksjs/shell@0.2.5'
-  - '@oaksjs/plugin@0.1.9'
-  - '@oaksjs/shell@0.2.7'
-  - '@oaksjs/datasource@0.2.7'
-  - '@oaksjs/devtools@0.3.4'
-  - '@oaksjs/shell@0.2.6'
   - topola@4.3.1
 
-  - '@oaksjs/plugin@0.1.10'
-  - '@oaksjs/shell@0.2.8'
   - topola@4.4.0
+  - '@oaksjs/plugin@1.0.0'
+  - '@oaksjs/shell@1.0.0'
+  - '@oaksjs/datasource@1.0.0'
+  - '@oaksjs/devtools@1.0.0'
