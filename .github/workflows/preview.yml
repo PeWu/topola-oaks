@@ -1,8 +1,14 @@
 name: PR Preview (GitHub Pages)
 
 on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to preview'
+        required: true
+        type: string
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [closed]
 
 permissions:
   contents: write
@@ -15,3 +21,5 @@ concurrency:
 jobs:
   preview:
     uses: PeWu/oaks/.github/workflows/plugin-preview.yml@main
+    with:
+      pr_number: ${{ github.event.inputs.pr_number || '' }}
